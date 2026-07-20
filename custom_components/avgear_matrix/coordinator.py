@@ -49,8 +49,6 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         """Initialize global AVGear data updater."""
         self.matrix = matrix
 
-        _LOGGER.debug("Init coordinator")
-
         super().__init__(
             hass,
             _LOGGER,
@@ -58,8 +56,6 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
             name=DOMAIN,
             update_interval=SCAN_INTERVAL,
         )
-
-        _LOGGER.debug("CONF_HOST: %s", host)
 
         # Create a unique device identifier
         self.host = host
@@ -76,18 +72,19 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
 
     async def _async_update_data(self) -> dict[str, str]:
         """Fetch data from AVGear Matrix."""
-        _LOGGER.debug("_async_update_data coordinator")
-
         try:
             async with self._lock, self.matrix:
                 video_status = await self.matrix.get_video_status_parsed()
-                _LOGGER.debug("Video Status: %s", video_status)
                 self.is_powered_on = await self.matrix.is_powered_on()
-                _LOGGER.debug("Is powered on: %s", self.is_powered_on)
                 self.is_hdbt_powered_on = await self.matrix.is_hdbt_powered_on()
-                _LOGGER.debug("Is HdBT powered on: %s", self.is_hdbt_powered_on)
                 self.output_power_status = await self.matrix.get_output_power_status_parsed()
-                _LOGGER.debug("Output power status: %s", self.output_power_status)
+                _LOGGER.debug(
+                    "Poll: video=%s powered=%s hdbt=%s outputs=%s",
+                    video_status,
+                    self.is_powered_on,
+                    self.is_hdbt_powered_on,
+                    self.output_power_status,
+                )
                 return video_status
         except OSError as error:
             raise UpdateFailed from error
@@ -178,7 +175,6 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
             async with self._lock, self.matrix:
                 # Ensure the output is powered on before routing
                 result = await self.matrix.output_on(output_num)
-                _LOGGER.debug("Turned on output %s: %s", output_num, result)
 
                 # Now route the input to the output
                 result = await self.matrix.route_input_to_output(input_num, output_num)

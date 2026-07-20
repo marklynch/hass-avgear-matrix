@@ -44,8 +44,6 @@ class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
         super().__init__(coordinator)
         self.entity_description = description
 
-        _LOGGER.debug("OutputNum: %s", output_num)
-
         self.output_num = output_num
         self._attr_unique_id = f"{coordinator.device_id}_{description.key}_{output_num}"
         self._attr_has_entity_name = True

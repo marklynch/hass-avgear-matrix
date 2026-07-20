@@ -33,7 +33,6 @@ async def _validate_connection(host: str, port: int) -> bool:
     # Using async context manager
     async with matrix:
         # Power on the device during initial setup
-        _LOGGER.debug("Powering on device during setup")
         await matrix.power_on()
 
         # Wait 2 seconds to ensure device is fully available
@@ -51,7 +50,6 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @callback
     def _async_get_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
-        _LOGGER.debug("_async_get_entry")
         return self.async_create_entry(
             title=f"AVGear Matrix ({data[CONF_HOST]}:{data[CONF_PORT]})",
             data={
@@ -87,5 +85,4 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
                 step_id="user", data_schema=DATA_SCHEMA, errors=errors
             )
 
-        _LOGGER.debug("No errors")
         return self._async_get_entry(user_input)
