@@ -21,7 +21,6 @@ async def async_setup_entry(
 ) -> bool:
     """Set up AVGear Matrix from a config entry."""
 
-    _LOGGER.debug("Setup Entry")
     host = entry.data[CONF_HOST]
     port = entry.data[CONF_PORT]
     _LOGGER.debug("Setup Entry %s %s", host, port)
@@ -34,7 +33,6 @@ async def async_setup_entry(
         # Using async context manager
         async with matrix:
             # Power on the device during initial setup
-            _LOGGER.debug("Powering on device during setup")
             await matrix.power_on()
 
             # Wait 2 seconds to ensure device is fully available
