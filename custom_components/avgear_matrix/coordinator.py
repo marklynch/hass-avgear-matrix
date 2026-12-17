@@ -25,18 +25,18 @@ def _crockford32_encode(n: int) -> str:
 def _short_device_id(host: str, port: int) -> str:
     """Build a short, stable identifier for a device from its host and port.
 
-    For an IP address the ID is the Crockford Base32 encoding of the address
-    and port, as in earlier releases, so existing entity IDs stay the same.
-    A hostname (e.g. ``matrix.local``) cannot be encoded that way, so it is
-    identified by the first 40 bits of a SHA-256 hash of ``host:port``
-    (lowercased, since DNS names are case-insensitive) instead.
+    The ID is always 8 Crockford Base32 characters: the first 40 bits of a
+    SHA-256 hash of ``host:port``. The host is normalised first so that one
+    device always gets one ID: an IP address is reduced to its canonical form
+    (IPv6 can be written several ways), and a hostname is lowercased, since
+    DNS names are case-insensitive.
     """
     try:
-        host_int = int(ipaddress.ip_address(host))
+        host = ipaddress.ip_address(host).compressed
     except ValueError:
-        digest = hashlib.sha256(f"{host.lower()}:{port}".encode()).digest()
-        return _crockford32_encode(int.from_bytes(digest[:5], "big"))
-    return _crockford32_encode((host_int << 16) | port)
+        host = host.lower()
+    digest = hashlib.sha256(f"{host}:{port}".encode()).digest()
+    return _crockford32_encode(int.from_bytes(digest[:5], "big")).zfill(8)
 
 from hdmimatrix import AsyncHDMIMatrix
 

@@ -9,12 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 ### Removed
 ### Changed
+- ⚠️ **Breaking**: The device identifier is now always 8 Crockford Base32 characters derived from a hash of the host and port, whether the device was set up by IP address or hostname (e.g. `AVGear Matrix VYX9YXSY`). Devices set up by IP address get a new identifier, so their device name and entity IDs change. Existing scripts, automations, and dashboards referencing entity IDs will need to be updated, and the old entities left behind can be removed
 ### Fixed
 - Connection failures are now handled correctly. The `hdmimatrix` library raises `RuntimeError` when it cannot connect, which was not being caught:
   - Setup now retries automatically when the matrix is offline at Home Assistant startup, instead of failing until manually reloaded
   - The config flow shows "Failed to connect" instead of "Unknown error" for an unreachable host
   - Polling an unreachable device no longer logs a full traceback every 30 seconds
-- Setting up a device by hostname (e.g. `matrix.local`) no longer fails. Devices set up by IP address keep the same device and entity IDs as before
+- Setting up a device by hostname (e.g. `matrix.local`) no longer fails
 
 
 ## [1.0.0] - 2026-03-04
