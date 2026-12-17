@@ -15,7 +15,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 
-from .const import DEFAULT_PORT, DOMAIN
+from .const import DEFAULT_PORT, DOMAIN, POWER_ON_DELAY
 from .coordinator import normalize_host
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,8 +36,8 @@ async def _validate_connection(host: str, port: int) -> bool:
         # Power on the device during initial setup
         await matrix.power_on()
 
-        # Wait 2 seconds to ensure device is fully available
-        await asyncio.sleep(2)
+        # Give the matrix time to boot, so it answers the name query
+        await asyncio.sleep(POWER_ON_DELAY)
 
         name = await matrix.get_device_name()
         _LOGGER.debug("Device found: %s", name)

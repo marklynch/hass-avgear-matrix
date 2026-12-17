@@ -31,7 +31,10 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 @pytest.fixture(autouse=True)
 def no_power_on_delay() -> Generator[None]:
     """Skip the wait after power-on; tests that need it patch it back."""
-    with patch("custom_components.avgear_matrix.coordinator.POWER_ON_DELAY", 0):
+    with (
+        patch("custom_components.avgear_matrix.coordinator.POWER_ON_DELAY", 0),
+        patch("custom_components.avgear_matrix.config_flow.POWER_ON_DELAY", 0),
+    ):
         yield
 
 
@@ -47,9 +50,11 @@ class FakeMatrix:
         powered_on: bool = True,
         device_type: str = "HDBaseT Matrix",
         boot_time: float = 0.0,
+        name: str = "TMX44PRO AVK",
     ) -> None:
         self.powered_on = powered_on
         self.device_type = device_type
+        self.name = name
         self.boot_time = boot_time
         self._ready_at = 0.0
         self.commands: list[str] = []
@@ -70,7 +75,7 @@ class FakeMatrix:
         if not self.powered_on or now < self._ready_at:
             return ""
         if cmd == "/*Name":
-            return "TMX44PRO AVK"
+            return self.name
         if cmd == "/*Type":
             return self.device_type
         if cmd == "/^Version":
