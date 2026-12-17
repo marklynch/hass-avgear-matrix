@@ -57,6 +57,7 @@ class FakeMatrix:
         device_type: str = "HDBaseT Matrix",
         boot_time: float = 0.0,
         name: str = "TMX44PRO AVK",
+        ports: int = 4,
     ) -> None:
         self.powered_on = powered_on
         self.device_type = device_type
@@ -64,7 +65,8 @@ class FakeMatrix:
         self.boot_time = boot_time
         self._ready_at = 0.0
         self.commands: list[str] = []
-        self.routing = {1: 1, 2: 2, 3: 3, 4: 4}
+        self.ports = ports
+        self.routing = {o: o for o in range(1, ports + 1)}
         self.output_power = dict.fromkeys(range(1, 9), True)
         self.hdbt_power = True
         self.port = 0
@@ -102,7 +104,9 @@ class FakeMatrix:
         if cmd == "/^Version":
             return "V1.02"
         if cmd == "STA_IN":
-            return "IN   1 2 3 4\r\nLINK N N N Y"
+            numbers = " ".join(str(p) for p in range(1, self.ports + 1))
+            links = " ".join("Y" if p == self.ports else "N" for p in range(1, self.ports + 1))
+            return f"IN   {numbers}\r\nLINK {links}"
         if cmd == "STA_VIDEO":
             return "\r\n".join(
                 f"Output {o:02d} Switch To In {i:02d}!" for o, i in self.routing.items()

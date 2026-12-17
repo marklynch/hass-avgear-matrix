@@ -48,6 +48,12 @@ pip install -r requirements_test.txt
 python3 -m pytest
 ```
 
-`tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. Parametrize it indirectly to set its state, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`. Assert on `fake_matrix.commands` to check what was sent.
+`tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. It tracks routing, output power and HdBT power, so commands change what later queries report. Parametrize it indirectly to set its options, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`:
+- `powered_on`, `device_type` (`"HDBaseT Matrix"` by default; anything without "HDBaseT" has no HdBT switch), `name` (`""` for none), `ports` (number of inputs `STA_IN` reports, 4 by default)
+- `boot_time`: seconds after power-on during which it answers nothing. An autouse fixture sets `POWER_ON_DELAY` to 0 so tests do not wait; patch it back to test the wait.
 
-The config flow is fully covered (`config-flow-test-coverage` is `done` in `quality_scale.yaml`); the rest of the integration is not yet (`test-coverage` remains `todo`). The fake's `name` option sets the name it reports (`""` for none). The fake can also simulate a boot delay after power-on (`boot_time`); an autouse fixture sets `POWER_ON_DELAY` to 0 so tests do not wait for it. Keep `hdmimatrix` in `requirements_test.txt` in step with `manifest.json`.
+Assert on `fake_matrix.commands` to check what was sent. `await fake_matrix.stop()` / `start()` take it off the network and bring it back on the same port. `conftest.py` also has `setup_integration()`, `entity_keys()`, `entity_state()` and `ALL_ENTITIES`.
+
+Test files: `test_init.py` (setup), `test_config_flow.py`, `test_controls.py` (commands sent by each control), `test_polling.py` (unreachable and switched-off matrix), `test_entities.py` (sensors, device entry, reload, port counts), and `test_device_id.py`, which pins known device IDs: the ID is part of every entity ID, so only change those values as a deliberate, documented breaking change. `config-flow-test-coverage` and `test-coverage` are `done` in `quality_scale.yaml`.
+
+Keep `hdmimatrix` in `requirements_test.txt` in step with `manifest.json`.
