@@ -43,6 +43,21 @@ async def test_reachable_matrix_creates_entry(
     assert "PowerON" in fake_matrix.commands
 
 
+async def test_host_whitespace_is_stripped(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """A stray space around the host is removed before connecting and saving."""
+    flow_id = await _start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {"host": " 127.0.0.1 ", "port": fake_matrix.port}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {"host": "127.0.0.1", "port": fake_matrix.port}
+    assert result["title"] == f"AVGear Matrix (127.0.0.1:{fake_matrix.port})"
+
+
 async def test_unreachable_host_shows_cannot_connect(
     hass: HomeAssistant, socket_enabled: None
 ) -> None:

@@ -68,8 +68,11 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
 
         errors = {}
 
-        host = user_input[CONF_HOST]
+        # A host with surrounding whitespace never connects, so strip it
+        # rather than reject a stray space pasted in with the address.
+        host = user_input[CONF_HOST].strip()
         port = user_input[CONF_PORT]
+        user_input = {**user_input, CONF_HOST: host}
 
         # Normalise the host the way the device ID does, so one device cannot
         # be added twice under two spellings (e.g. Matrix.local and
