@@ -73,7 +73,12 @@ class AvgearMatrixSensor(CoordinatorEntity, SensorEntity):
     @property
     def native_value(self):
         """Return the sensor value."""
-        info = self.coordinator.device_info or {}
+        if self.entity_description.key == "lib_version":
+            return self.coordinator.lib_version
+        info = self.coordinator.device_info
+        if info is None:
+            # Not loaded yet: the matrix has been off since startup.
+            return None
         if self.entity_description.key == "device_name":
             return info.get("model")
         if self.entity_description.key == "device_type":
@@ -84,6 +89,4 @@ class AvgearMatrixSensor(CoordinatorEntity, SensorEntity):
             return self.coordinator.num_outputs
         if self.entity_description.key == "firmware_version":
             return info.get("version")
-        if self.entity_description.key == "lib_version":
-            return info.get("lib_version")
         return None

@@ -15,8 +15,8 @@ All device communication is centralized in `coordinator.py` (`AVGearMatrixDataUp
 The `AsyncHDMIMatrix` object is used as an async context manager for every operation (`async with self.matrix:`), meaning each call opens and closes the connection.
 
 Key data flow:
-- `__init__.py`: Entry setup — powers on device, loads static device info, triggers first coordinator refresh, then sets up platforms.
-- `coordinator.py`: Manages polling (`_async_update_data` fetches `get_video_status_parsed()`) and exposes action methods (`async_route_input_to_output`, `async_power_on`, `async_power_off`).
+- `__init__.py`: Entry setup — creates the coordinator, triggers the first refresh (`ConfigEntryNotReady` if unreachable), then sets up platforms. It deliberately does not power on the device, so a matrix the user switched off stays off across restarts.
+- `coordinator.py`: Manages polling (`_async_update_data` checks `is_powered_on()` first and skips other queries while off, otherwise fetches `get_video_status_parsed()` and output/HdBT power state) and exposes action methods (`async_route_input_to_output`, `async_power_on`, `async_power_off`). The matrix does not answer queries while off, so static device info (`device_info`, `num_inputs`, `num_outputs`) is loaded on the first poll that finds it on; platforms create entities that depend on it via `async_when_device_info_loaded()`.
 - `select.py`: One `AvgearMatrixSelect` entity per output (1–N), reads current routing from `coordinator.data[output_num]`, calls `coordinator.async_route_input_to_output()` on change.
 - `button.py`: Power On / Power Off buttons, trigger coordinator refresh after press.
 - `switch.py`: Single `AvgearMatrixPowerSwitch` entity; reads `coordinator.is_powered_on` (polled via `is_powered_on()` in `_async_update_data`), calls `coordinator.async_power_on/off()` on toggle.

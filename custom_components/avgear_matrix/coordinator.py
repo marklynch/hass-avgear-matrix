@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import ipaddress
 import logging
-from importlib.metadata import version as pkg_version
+from collections.abc import Callable
 
 _CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -41,7 +41,7 @@ def _short_device_id(host: str, port: int) -> str:
 from hdmimatrix import AsyncHDMIMatrix
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -79,7 +79,11 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         self.host = host
         self.short_id = _short_device_id(host, port)
         self.device_id = f"avgear_matrix_{self.short_id}"
-        self.device_info = None
+        # Static device details (name, type, firmware). Loaded on the first
+        # poll that finds the matrix powered on, since it does not answer
+        # these queries while off. None until then.
+        self.device_info: dict[str, str] | None = None
+        self.lib_version: str | None = None
         self.num_inputs: int = 4
         self.num_outputs: int = 4
         self.is_powered_on: bool | None = None
@@ -91,8 +95,16 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         """Fetch data from AVGear Matrix."""
         try:
             async with self._lock, self.matrix:
-                video_status = await self.matrix.get_video_status_parsed()
                 self.is_powered_on = await self.matrix.is_powered_on()
+                if not self.is_powered_on:
+                    # A powered-off matrix answers nothing but power commands,
+                    # and each unanswered query waits for the read timeout, so
+                    # skip the rest and keep the last known state.
+                    _LOGGER.debug("Poll: matrix is powered off")
+                    return self.data or {}
+                if self.device_info is None:
+                    await self._async_load_device_info()
+                video_status = await self.matrix.get_video_status_parsed()
                 self.is_hdbt_powered_on = await self.matrix.is_hdbt_powered_on()
                 self.output_power_status = await self.matrix.get_output_power_status_parsed()
                 _LOGGER.debug(
@@ -211,36 +223,57 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
             )
             return False
 
-    async def async_get_device_info(self):
-        """Get static device information once."""
-        if self.device_info is None:
-            try:
-                # Load static info from device
-                async with self._lock, self.matrix:
-                    name = await self.matrix.get_device_name()
-                    device_type = await self.matrix.get_device_type()
-                    version = await self.matrix.get_device_version()
-                    input_status = await self.matrix.get_input_status_parsed()
+    async def _async_load_device_info(self) -> None:
+        """Load static device details from the matrix.
 
-                lib_version = await self.hass.async_add_executor_job(pkg_version, "hdmimatrix")
-                self.device_info = {
-                    "model": name,
-                    "type": device_type,
-                    "version": version,
-                    "lib_version": lib_version,
-                }
-                if input_status:
-                    self.num_inputs = len(input_status)
-                    self.num_outputs = len(input_status)
-            except Exception as err:
-                _LOGGER.warning("Could not get device info: %s", err)
-                self.device_info = {
-                    "model": "Unknown",
-                    "type": "Unknown",
-                    "version": "Unknown",
-                    "lib_version": "Unknown",
-                }
-        return self.device_info
+        Must be called with the lock held and the connection open. If the
+        matrix gives no name, device_info stays None and the next poll tries
+        again.
+        """
+        name = await self.matrix.get_device_name()
+        device_type = await self.matrix.get_device_type()
+        version = await self.matrix.get_device_version()
+        input_status = await self.matrix.get_input_status_parsed()
+        if not name:
+            _LOGGER.debug("Device info not available yet; will retry next poll")
+            return
+        # Set the port counts before device_info, which signals that
+        # entities depending on them can be created.
+        if input_status:
+            self.num_inputs = len(input_status)
+            self.num_outputs = len(input_status)
+        self.device_info = {"model": name, "type": device_type, "version": version}
+        _LOGGER.debug(
+            "Device info: %s (%s inputs, %s outputs)",
+            self.device_info,
+            self.num_inputs,
+            self.num_outputs,
+        )
+
+    @callback
+    def async_when_device_info_loaded(self, action: Callable[[], None]) -> None:
+        """Run action once the device details are loaded.
+
+        Runs it now if they already are. Otherwise runs it after the first
+        poll that loads them, e.g. once the matrix is switched on, if it was
+        off when Home Assistant started.
+        """
+        if self.device_info is not None:
+            action()
+            return
+
+        done = False
+
+        @callback
+        def _check() -> None:
+            nonlocal done
+            if done or self.device_info is None:
+                return
+            done = True
+            action()
+
+        assert self.config_entry is not None
+        self.config_entry.async_on_unload(self.async_add_listener(_check))
 
     @property
     def ha_device_info(self) -> DeviceInfo:
