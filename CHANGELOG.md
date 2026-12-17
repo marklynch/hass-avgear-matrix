@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Setup now retries automatically when the matrix is offline at Home Assistant startup, instead of failing until manually reloaded
   - The config flow shows "Failed to connect" instead of "Unknown error" for an unreachable host
   - Polling an unreachable device no longer logs a full traceback every 30 seconds
+- Setting up a device by hostname (e.g. `matrix.local`) no longer fails. Devices set up by IP address keep the same device and entity IDs as before
 
 
 ## [1.0.0] - 2026-03-04

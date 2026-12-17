@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import logging
 from importlib.metadata import version as pkg_version
@@ -19,6 +20,23 @@ def _crockford32_encode(n: int) -> str:
         result.append(_CROCKFORD_ALPHABET[n & 31])
         n >>= 5
     return "".join(reversed(result))
+
+
+def _short_device_id(host: str, port: int) -> str:
+    """Build a short, stable identifier for a device from its host and port.
+
+    For an IP address the ID is the Crockford Base32 encoding of the address
+    and port, as in earlier releases, so existing entity IDs stay the same.
+    A hostname (e.g. ``matrix.local``) cannot be encoded that way, so it is
+    identified by the first 40 bits of a SHA-256 hash of ``host:port``
+    (lowercased, since DNS names are case-insensitive) instead.
+    """
+    try:
+        host_int = int(ipaddress.ip_address(host))
+    except ValueError:
+        digest = hashlib.sha256(f"{host.lower()}:{port}".encode()).digest()
+        return _crockford32_encode(int.from_bytes(digest[:5], "big"))
+    return _crockford32_encode((host_int << 16) | port)
 
 from hdmimatrix import AsyncHDMIMatrix
 
@@ -59,8 +77,7 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
 
         # Create a unique device identifier
         self.host = host
-        _host_int = int(ipaddress.ip_address(host))
-        self.short_id = _crockford32_encode((_host_int << 16) | port)
+        self.short_id = _short_device_id(host, port)
         self.device_id = f"avgear_matrix_{self.short_id}"
         self.device_info = None
         self.num_inputs: int = 4
