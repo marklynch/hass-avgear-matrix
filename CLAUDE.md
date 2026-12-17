@@ -15,8 +15,8 @@ All device communication is centralized in `coordinator.py` (`AVGearMatrixDataUp
 The `AsyncHDMIMatrix` object is used as an async context manager for every operation (`async with self.matrix:`), meaning each call opens and closes the connection.
 
 Key data flow:
-- `__init__.py`: Entry setup — powers on device, loads static device info, triggers first coordinator refresh, then sets up platforms.
-- `coordinator.py`: Manages polling (`_async_update_data` fetches `get_video_status_parsed()`) and exposes action methods (`async_route_input_to_output`, `async_power_on`, `async_power_off`).
+- `__init__.py`: Entry setup — creates the coordinator, triggers the first refresh (`ConfigEntryNotReady` if unreachable), then sets up platforms. It deliberately does not power on the device, so a matrix the user switched off stays off across restarts.
+- `coordinator.py`: Manages polling (`_async_update_data` checks `is_powered_on()` first and skips other queries while off, otherwise fetches `get_video_status_parsed()` and output/HdBT power state) and exposes action methods (`async_route_input_to_output`, `async_power_on`, `async_power_off`). The matrix does not answer queries while off, so static device info (`device_info`, `num_inputs`, `num_outputs`) is loaded on the first poll that finds it on; platforms create entities that depend on it via `async_when_device_info_loaded()`.
 - `select.py`: One `AvgearMatrixSelect` entity per output (1–N), reads current routing from `coordinator.data[output_num]`, calls `coordinator.async_route_input_to_output()` on change.
 - `button.py`: Power On / Power Off buttons, trigger coordinator refresh after press.
 - `switch.py`: Single `AvgearMatrixPowerSwitch` entity; reads `coordinator.is_powered_on` (polled via `is_powered_on()` in `_async_update_data`), calls `coordinator.async_power_on/off()` on toggle.
@@ -39,4 +39,15 @@ Install the `hdmimatrix` library (used by HA):
 pip install hdmimatrix==0.2.0
 ```
 
-There are no automated tests in this repo yet (`config-flow-test-coverage` and `test-coverage` are marked `todo` in `quality_scale.yaml`). HA integration tests use `pytest-homeassistant-custom-component` if added in future.
+## Tests
+
+Tests use `pytest-homeassistant-custom-component`, which runs a real Home Assistant (it needs Python 3.13). They run on every push to `main` and every pull request (`.github/workflows/tests.yml`).
+
+```bash
+pip install -r requirements_test.txt
+python3 -m pytest
+```
+
+`tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. Parametrize it indirectly to set its state, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`. Assert on `fake_matrix.commands` to check what was sent.
+
+Coverage is still partial: config flow tests cover only duplicate detection (`config-flow-test-coverage` and `test-coverage` remain `todo` in `quality_scale.yaml`). The fake can also simulate a boot delay after power-on (`boot_time`); an autouse fixture sets `POWER_ON_DELAY` to 0 so tests do not wait for it. Keep `hdmimatrix` in `requirements_test.txt` in step with `manifest.json`.

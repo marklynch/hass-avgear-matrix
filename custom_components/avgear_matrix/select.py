@@ -5,7 +5,7 @@ import logging
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.config_entries import ConfigEntry
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -26,12 +26,15 @@ async def async_setup_entry(
     """Set up the AVGear Select platform."""
     coordinator = config_entry.runtime_data
 
-    entities = []
+    @callback
+    def _add_entities() -> None:
+        # The number of outputs is only known once the device details load.
+        async_add_entities(
+            AvgearMatrixSelect(coordinator, SELECT_DESCRIPTION, output_num)
+            for output_num in range(1, coordinator.num_outputs + 1)
+        )
 
-    for output_num in range(1, coordinator.num_outputs + 1):
-        entities.append(AvgearMatrixSelect(coordinator, SELECT_DESCRIPTION, output_num))
-
-    async_add_entities(entities)
+    coordinator.async_when_device_info_loaded(_add_entities)
 
 
 class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):

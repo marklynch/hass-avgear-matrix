@@ -1,11 +1,11 @@
 """The AVGear Matrix integration."""
 
-import asyncio
+from importlib.metadata import version as pkg_version
+
 from hdmimatrix import AsyncHDMIMatrix
 
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.device_registry import DeviceEntry
 import logging
 from .const import DOMAIN
@@ -29,26 +29,18 @@ async def async_setup_entry(
         host,
         port,
     )
-    try:
-        # Using async context manager
-        async with matrix:
-            # Power on the device during initial setup
-            await matrix.power_on()
 
-            # Wait 2 seconds to ensure device is fully available
-            await asyncio.sleep(2)
-
-            name = await matrix.get_device_name()
-            if not name:
-                raise ConfigEntryNotReady
-    except OSError as error:
-        raise ConfigEntryNotReady from error
-
+    # The matrix is deliberately not powered on here: setup runs on every
+    # Home Assistant start and integration reload, and powering it on would
+    # undo a user's choice to switch it off. If it is off, its controls show
+    # as unavailable, and the device details are loaded once it is switched on.
     coordinator = AVGearMatrixDataUpdateCoordinator(hass, entry, matrix, host, port)
-    # Load static device info once during setup
-    await coordinator.async_get_device_info()
+    coordinator.lib_version = await hass.async_add_executor_job(
+        pkg_version, "hdmimatrix"
+    )
 
-    # Do first data refresh for dynamic data
+    # Raises ConfigEntryNotReady if the matrix cannot be reached, so Home
+    # Assistant retries setup later.
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 

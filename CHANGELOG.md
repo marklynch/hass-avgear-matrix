@@ -9,7 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 ### Removed
 ### Changed
+- The matrix is no longer powered on every time Home Assistant starts or the integration reloads, so it stays off if it was switched off. If it is off at startup, its controls show as unavailable, and the output selects, output switches and HdBT switch appear once it is switched on. It is still powered on once when the device is first added
+- Polls of a powered-off matrix no longer send queries it does not answer, which made each poll take several seconds
+- ⚠️ **Breaking**: The device identifier is now always 8 Crockford Base32 characters derived from a hash of the host and port, whether the device was set up by IP address or hostname (e.g. `AVGear Matrix VYX9YXSY`). Devices set up by IP address get a new identifier, so their device name and entity IDs change. Existing scripts, automations, and dashboards referencing entity IDs will need to be updated, and the old entities left behind can be removed
 ### Fixed
+- Connection failures are now handled correctly. The `hdmimatrix` library raises `RuntimeError` when it cannot connect, which was not being caught:
+  - Setup now retries automatically when the matrix is offline at Home Assistant startup, instead of failing until manually reloaded
+  - The config flow shows "Failed to connect" instead of "Unknown error" for an unreachable host
+  - Polling an unreachable device no longer logs a full traceback every 30 seconds
+- Setting up a device by hostname (e.g. `matrix.local`) no longer fails
+- Switching the matrix on now waits for it to boot before polling it, so the power switch no longer flips back to off and the output selects and switches appear straight away
+- A device detail the matrix reports in an unexpected format no longer stops the integration from loading; that detail shows as "Unknown" instead
+- The same device can no longer be added twice under different spellings of its host (e.g. `Matrix.local` and `matrix.local`), which gave both entries clashing entity IDs
 
 
 ## [1.0.0] - 2026-03-04

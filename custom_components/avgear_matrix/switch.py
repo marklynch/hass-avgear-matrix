@@ -5,7 +5,7 @@ import logging
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -31,16 +31,23 @@ async def async_setup_entry(
     """Set up the AVGear Switch platform."""
     coordinator = config_entry.runtime_data
 
-    device_type = (coordinator.device_info or {}).get("type", "")
-    entities: list = [
-        AvgearMatrixPowerSwitch(coordinator, POWER_SWITCH_DESCRIPTION),
-    ]
-    if "HDBaseT" in device_type:
-        entities.append(AvgearMatrixHdbtPowerSwitch(coordinator, HDBT_POWER_SWITCH_DESCRIPTION))
-    for output_num in range(1, coordinator.num_outputs + 1):
-        entities.append(AvgearMatrixOutputSwitch(coordinator, output_num))
+    # The power switch is always needed, including to switch on a matrix
+    # that was off when Home Assistant started.
+    async_add_entities([AvgearMatrixPowerSwitch(coordinator, POWER_SWITCH_DESCRIPTION)])
 
-    async_add_entities(entities)
+    @callback
+    def _add_device_entities() -> None:
+        # The device type and number of outputs are only known once the
+        # device details load.
+        device_type = (coordinator.device_info or {}).get("type", "")
+        entities: list = []
+        if "HDBaseT" in device_type:
+            entities.append(AvgearMatrixHdbtPowerSwitch(coordinator, HDBT_POWER_SWITCH_DESCRIPTION))
+        for output_num in range(1, coordinator.num_outputs + 1):
+            entities.append(AvgearMatrixOutputSwitch(coordinator, output_num))
+        async_add_entities(entities)
+
+    coordinator.async_when_device_info_loaded(_add_device_entities)
 
 
 class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
