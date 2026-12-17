@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device detail the matrix reports in an unexpected format no longer stops the integration from loading; that detail shows as "Unknown" instead
 - The same device can no longer be added twice under different spellings of its host (e.g. `Matrix.local` and `matrix.local`), which gave both entries clashing entity IDs
 - Switching the matrix power or HdBT power off and back on within 10 seconds now shows the new state straight away, instead of up to 10 seconds later
+- The output selects, output switches and HdBT switch now show as unavailable while the matrix cannot be reached, instead of showing their last state as if it were current
 - A host entered with a space before or after it (e.g. pasted with the address) is now accepted, instead of failing to connect
 
 
