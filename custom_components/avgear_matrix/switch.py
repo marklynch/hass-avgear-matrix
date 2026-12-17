@@ -71,6 +71,10 @@ class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn the matrix on."""
         result = await self.coordinator.async_power_on()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power on matrix")
@@ -79,6 +83,10 @@ class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn the matrix off."""
         result = await self.coordinator.async_power_off()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power off matrix")
@@ -110,6 +118,10 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn HdBT on."""
         result = await self.coordinator.async_hdbt_power_on()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power on HdBT")
@@ -118,6 +130,10 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn HdBT off."""
         result = await self.coordinator.async_hdbt_power_off()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power off HdBT")
