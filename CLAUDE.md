@@ -39,4 +39,15 @@ Install the `hdmimatrix` library (used by HA):
 pip install hdmimatrix==0.2.0
 ```
 
-There are no automated tests in this repo yet (`config-flow-test-coverage` and `test-coverage` are marked `todo` in `quality_scale.yaml`). HA integration tests use `pytest-homeassistant-custom-component` if added in future.
+## Tests
+
+Tests use `pytest-homeassistant-custom-component`, which runs a real Home Assistant (it needs Python 3.13). They run on every push to `main` and every pull request (`.github/workflows/tests.yml`).
+
+```bash
+pip install -r requirements_test.txt
+python3 -m pytest
+```
+
+`tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. Parametrize it indirectly to set its state, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`. Assert on `fake_matrix.commands` to check what was sent.
+
+Coverage is still partial: there are no config flow tests yet (`config-flow-test-coverage` and `test-coverage` remain `todo` in `quality_scale.yaml`). Keep `hdmimatrix` in `requirements_test.txt` in step with `manifest.json`.
