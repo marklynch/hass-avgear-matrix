@@ -16,6 +16,7 @@ from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 
 from .const import DEFAULT_PORT, DOMAIN
+from .coordinator import normalize_host
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,8 +71,19 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
         host = user_input[CONF_HOST]
         port = user_input[CONF_PORT]
 
-        await self.async_set_unique_id(f"{host}:{port}")
+        # Normalise the host the way the device ID does, so one device cannot
+        # be added twice under two spellings (e.g. Matrix.local and
+        # matrix.local), which would give both entries the same entity IDs.
+        # Existing entries are compared the same way, since entries made
+        # before this change have the host as typed in their unique ID.
+        await self.async_set_unique_id(f"{normalize_host(host)}:{port}")
         self._abort_if_unique_id_configured()
+        for entry in self._async_current_entries(include_ignore=False):
+            if (
+                normalize_host(entry.data[CONF_HOST]) == normalize_host(host)
+                and entry.data[CONF_PORT] == port
+            ):
+                return self.async_abort(reason="already_configured")
 
         try:
             result = await _validate_connection(host, port)

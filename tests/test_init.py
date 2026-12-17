@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -144,3 +146,53 @@ async def test_unreachable_matrix_retries_setup(
     entry = await _setup(hass, 1)  # nothing listens on port 1
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def _turn_on(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": _state(hass, entry, "power").entity_id},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    "fake_matrix", [{"powered_on": False, "boot_time": 3.0}], indirect=True
+)
+async def test_power_on_waits_for_boot(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """Switching the matrix on waits for it to boot before polling it.
+
+    Polled too soon, it gives no name, so the poll would read it as off and
+    the entities that need its details would not appear until the next poll.
+    """
+    entry = await _setup(hass, fake_matrix.port)
+
+    with patch("custom_components.avgear_matrix.coordinator.POWER_ON_DELAY", 3.0):
+        await _turn_on(hass, entry)
+
+    assert _state(hass, entry, "power").state == "on"
+    assert _entity_keys(hass, entry) == ALL_ENTITIES
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_device_detail_error_does_not_block_setup(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """A device detail the library cannot read falls back, not fails setup."""
+    with patch(
+        "hdmimatrix.AsyncHDMIMatrix.get_input_status_parsed",
+        side_effect=ValueError("unexpected reply"),
+    ):
+        entry = await _setup(hass, fake_matrix.port)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert _entity_keys(hass, entry) == ALL_ENTITIES
+    assert _state(hass, entry, "device_name").state == "TMX44PRO AVK"
+    assert _state(hass, entry, "num_inputs").state == "4"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)

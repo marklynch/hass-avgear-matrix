@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Generator
 import pathlib
+from unittest.mock import patch
 
 import pytest
 
@@ -27,31 +28,46 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     yield
 
 
+@pytest.fixture(autouse=True)
+def no_power_on_delay() -> Generator[None]:
+    """Skip the wait after power-on; tests that need it patch it back."""
+    with patch("custom_components.avgear_matrix.coordinator.POWER_ON_DELAY", 0):
+        yield
+
+
 class FakeMatrix:
     """A TCP server that speaks the matrix's ASCII protocol.
 
     Like the real device, it answers nothing but power commands while it is
-    powered off.
+    powered off, or for boot_time seconds after it is switched on.
     """
 
     def __init__(
-        self, powered_on: bool = True, device_type: str = "HDBaseT Matrix"
+        self,
+        powered_on: bool = True,
+        device_type: str = "HDBaseT Matrix",
+        boot_time: float = 0.0,
     ) -> None:
         self.powered_on = powered_on
         self.device_type = device_type
+        self.boot_time = boot_time
+        self._ready_at = 0.0
         self.commands: list[str] = []
         self.routing = {1: 1, 2: 2, 3: 3, 4: 4}
         self.port = 0
 
     def reply(self, cmd: str) -> str:
         """Return the device's reply to one command (without its "." ending)."""
+        now = asyncio.get_running_loop().time()
         if cmd == "PowerON":
+            if not self.powered_on:
+                self._ready_at = now + self.boot_time
             self.powered_on = True
             return "PowerON"
         if cmd == "PowerOFF":
             self.powered_on = False
             return "PowerOFF"
-        if not self.powered_on:
+        if not self.powered_on or now < self._ready_at:
             return ""
         if cmd == "/*Name":
             return "TMX44PRO AVK"

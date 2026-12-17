@@ -6,7 +6,8 @@ import asyncio
 import hashlib
 import ipaddress
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 _CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -22,20 +23,26 @@ def _crockford32_encode(n: int) -> str:
     return "".join(reversed(result))
 
 
+def normalize_host(host: str) -> str:
+    """Return the one canonical spelling of a host, so one device is one host.
+
+    An IP address is reduced to its canonical form (IPv6 can be written
+    several ways), and a hostname is lowercased, since DNS names are
+    case-insensitive.
+    """
+    try:
+        return ipaddress.ip_address(host).compressed
+    except ValueError:
+        return host.lower()
+
+
 def _short_device_id(host: str, port: int) -> str:
     """Build a short, stable identifier for a device from its host and port.
 
     The ID is always 8 Crockford Base32 characters: the first 40 bits of a
-    SHA-256 hash of ``host:port``. The host is normalised first so that one
-    device always gets one ID: an IP address is reduced to its canonical form
-    (IPv6 can be written several ways), and a hostname is lowercased, since
-    DNS names are case-insensitive.
+    SHA-256 hash of ``host:port``, with the host normalised first.
     """
-    try:
-        host = ipaddress.ip_address(host).compressed
-    except ValueError:
-        host = host.lower()
-    digest = hashlib.sha256(f"{host}:{port}".encode()).digest()
+    digest = hashlib.sha256(f"{normalize_host(host)}:{port}".encode()).digest()
     return _crockford32_encode(int.from_bytes(digest[:5], "big")).zfill(8)
 
 from hdmimatrix import AsyncHDMIMatrix
@@ -45,7 +52,14 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DEVICE_NAME, DOMAIN, MANUFACTURER, SCAN_INTERVAL
+from .const import (
+    DEVICE_NAME,
+    DOMAIN,
+    MANUFACTURER,
+    POWER_ON_DELAY,
+    SCAN_INTERVAL,
+    UNKNOWN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,10 +140,15 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         """Power on the matrix."""
         try:
             async with self._lock, self.matrix:
+                was_on = self.is_powered_on
                 result = await self.matrix.power_on()
                 _LOGGER.debug("Power on result: %s", result)
                 if result:
                     self.is_powered_on = True
+                    if not was_on:
+                        # Give the matrix time to boot before anything queries
+                        # it. Holding the lock keeps polls waiting meanwhile.
+                        await asyncio.sleep(POWER_ON_DELAY)
                 return result
         except Exception as err:
             _LOGGER.error("Failed to power on matrix: %s", err)
@@ -228,27 +247,56 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
 
         Must be called with the lock held and the connection open. If the
         matrix gives no name, device_info stays None and the next poll tries
-        again.
+        again. (Rare: is_powered_on() is itself a name query, so the poll
+        only gets here when the matrix has just given a name.)
+
+        Connection errors propagate, to fail the poll. Any other error, such
+        as a reply the library cannot parse, is logged and the detail it was
+        for falls back to a placeholder, so it cannot stop every poll.
         """
-        name = await self.matrix.get_device_name()
-        device_type = await self.matrix.get_device_type()
-        version = await self.matrix.get_device_version()
-        input_status = await self.matrix.get_input_status_parsed()
+        # Ask for the name first: if the matrix gives none, it is not ready,
+        # and the other queries would each wait for the read timeout too.
+        name = await self._async_query_detail("name", self.matrix.get_device_name)
         if not name:
             _LOGGER.debug("Device info not available yet; will retry next poll")
             return
+
+        device_type = await self._async_query_detail("type", self.matrix.get_device_type)
+        version = await self._async_query_detail("version", self.matrix.get_device_version)
+        input_status = await self._async_query_detail(
+            "input status", self.matrix.get_input_status_parsed
+        )
         # Set the port counts before device_info, which signals that
         # entities depending on them can be created.
         if input_status:
             self.num_inputs = len(input_status)
             self.num_outputs = len(input_status)
-        self.device_info = {"model": name, "type": device_type, "version": version}
+        self.device_info = {
+            "model": name,
+            "type": device_type or UNKNOWN,
+            "version": version or UNKNOWN,
+        }
         _LOGGER.debug(
             "Device info: %s (%s inputs, %s outputs)",
             self.device_info,
             self.num_inputs,
             self.num_outputs,
         )
+
+    async def _async_query_detail(
+        self, label: str, query: Callable[[], Awaitable[Any]]
+    ) -> Any:
+        """Run one device-detail query, returning None if it fails.
+
+        Connection errors propagate, to fail the poll.
+        """
+        try:
+            return await query()
+        except (OSError, RuntimeError):
+            raise
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Could not read the device %s", label, exc_info=True)
+            return None
 
     @callback
     def async_when_device_info_loaded(self, action: Callable[[], None]) -> None:
