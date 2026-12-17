@@ -41,8 +41,12 @@ async def async_setup_entry(
             name = await matrix.get_device_name()
             if not name:
                 raise ConfigEntryNotReady
-    except OSError as error:
-        raise ConfigEntryNotReady from error
+    except (OSError, RuntimeError) as error:
+        # hdmimatrix raises RuntimeError when it cannot connect or the
+        # connection drops mid-request; OSError covers socket-level failures.
+        raise ConfigEntryNotReady(
+            f"Unable to connect to AVGear Matrix at {host}:{port}: {error}"
+        ) from error
 
     coordinator = AVGearMatrixDataUpdateCoordinator(hass, entry, matrix, host, port)
     # Load static device info once during setup

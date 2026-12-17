@@ -86,8 +86,12 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
                     self.output_power_status,
                 )
                 return video_status
-        except OSError as error:
-            raise UpdateFailed from error
+        except (OSError, RuntimeError) as error:
+            # hdmimatrix raises RuntimeError when it cannot connect or the
+            # connection drops mid-request; OSError covers socket-level failures.
+            raise UpdateFailed(
+                f"Error communicating with AVGear Matrix: {error}"
+            ) from error
 
     async def async_power_on(self) -> bool:
         """Power on the matrix."""

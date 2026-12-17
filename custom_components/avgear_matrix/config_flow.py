@@ -77,7 +77,10 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
             result = await _validate_connection(host, port)
             if not result:
                 errors["base"] = "unsupported_model"
-        except OSError:
+        except (OSError, RuntimeError) as err:
+            # hdmimatrix raises RuntimeError when it cannot connect or the
+            # connection drops mid-request; OSError covers socket-level failures.
+            _LOGGER.debug("Cannot connect to %s:%s: %s", host, port, err)
             errors["base"] = "cannot_connect"
 
         if errors:
