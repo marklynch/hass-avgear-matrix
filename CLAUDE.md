@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a Home Assistant custom integration (HACS-compatible) for controlling AVGear HDMI Matrix switches. It communicates with the device via the [`hdmimatrix`](https://github.com/marklynch/hdmimatrix) Python library over TCP (default port 4001).
 
-The integration uses `local_polling` (30-second interval) and supports the `TMX44PRO AVK` model (4 inputs × 4 outputs). Adding new models requires adding an entry to `SUPPORTED_MODELS` in `const.py`.
+The integration uses `local_polling` (30-second interval). It is developed against the `TMX44PRO AVK` (4 inputs × 4 outputs). There is no list of supported models: any device that answers the name query is accepted, and the number of selects and output switches comes from the inputs the device reports (`STA_IN`). The library only routes to outputs 1–4, though, so larger models need library changes.
 
 ## Architecture
 
@@ -16,11 +16,16 @@ The `AsyncHDMIMatrix` object is used as an async context manager for every opera
 
 Key data flow:
 - `__init__.py`: Entry setup — creates the coordinator, triggers the first refresh (`ConfigEntryNotReady` if unreachable), then sets up platforms. It deliberately does not power on the device, so a matrix the user switched off stays off across restarts.
-- `coordinator.py`: Manages polling (`_async_update_data` checks `is_powered_on()` first and skips other queries while off, otherwise fetches `get_video_status_parsed()` and output/HdBT power state) and exposes action methods (`async_route_input_to_output`, `async_power_on`, `async_power_off`). The matrix does not answer queries while off, so static device info (`device_info`, `num_inputs`, `num_outputs`) is loaded on the first poll that finds it on; platforms create entities that depend on it via `async_when_device_info_loaded()`.
+- `coordinator.py`: Manages polling (`_async_update_data` checks `is_powered_on()` first and skips other queries while off, otherwise fetches `get_video_status_parsed()` and output/HdBT power state) and exposes action methods (`async_route_input_to_output`, `async_power_on/off`, `async_hdbt_power_on/off`, `async_output_on/off`). It also builds the device ID (`_short_device_id`, from the host normalized by `normalize_host` and the port). The matrix does not answer queries while off, so static device info (`device_info`, `num_inputs`, `num_outputs`) is loaded on the first poll that finds it on; platforms create entities that depend on it via `async_when_device_info_loaded()`.
 - `select.py`: One `AvgearMatrixSelect` entity per output (1–N), reads current routing from `coordinator.data[output_num]`, calls `coordinator.async_route_input_to_output()` on change.
-- `button.py`: Power On / Power Off buttons, trigger coordinator refresh after press.
-- `switch.py`: Single `AvgearMatrixPowerSwitch` entity; reads `coordinator.is_powered_on` (polled via `is_powered_on()` in `_async_update_data`), calls `coordinator.async_power_on/off()` on toggle.
-- `config_flow.py`: Single-step user flow — takes host IP, validates by connecting and checking device name against `SUPPORTED_MODELS`.
+- `switch.py`: Three kinds of switch, each calling the matching coordinator action:
+  - `AvgearMatrixPowerSwitch`: matrix power, from `coordinator.is_powered_on`. Created at setup, so a matrix that was off can be switched on.
+  - `AvgearMatrixHdbtPowerSwitch`: HdBT power. Created only when the device type contains "HDBaseT".
+  - `AvgearMatrixOutputSwitch`: one per output, from `coordinator.output_power_status`.
+
+  The HdBT and output switches (and the selects) are created once the device details load, and are unavailable while the matrix is off or the last poll failed. After a change, the power and HdBT switches call `async_update_listeners()` so every entity updates at once, because a refresh requested within 10 seconds of the last one is delayed.
+- `sensor.py`: Diagnostic sensors for the device name, type, firmware version, input and output counts, and `hdmimatrix` library version. Created at setup; the device details show as unknown until they load.
+- `config_flow.py`: Single-step user flow taking a host (IP address or hostname, whitespace stripped) and port. It refuses a host and port already configured, comparing hosts normalized by `normalize_host`. It then connects, powers the matrix on, waits `POWER_ON_DELAY` and checks that the device answers the name query (`unsupported_model` if not, `cannot_connect` if unreachable).
 
 ## Versioning
 
