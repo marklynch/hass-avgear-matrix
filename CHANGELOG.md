@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - hassfest and HACS validation workflow, run on every push to `main`, every pull request and weekly
 - `issue_tracker` link in `manifest.json`
+- Brand icon and logo in `custom_components/avgear_matrix/brand/`, which Home Assistant 2026.3 and later use in place of the brands repository
 ### Removed
 - The `icon` key from `manifest.json`, which is not a manifest field, and `iot_class` from `hacs.json`, which HACS does not accept
 ### Changed

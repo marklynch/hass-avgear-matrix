@@ -31,6 +31,10 @@ Key data flow:
 
 Both `manifest.json` and `CHANGELOG.md` must be updated together when releasing. The `hdmimatrix` library version in `requirements` must also match.
 
+## Brand images
+
+The icon and logo live in `brand/` inside the integration (Home Assistant 2026.3+ serves them from there; hassfest checks their sizes). Copies also sit in the `home-assistant/brands` repository's legacy `custom_integrations/avgear_matrix/` folder for older Home Assistant versions.
+
 ## Translations
 
 Entity names and config flow strings live in `translations/`. The `en.json` is the source of truth; `es.json` and `fr.json` mirror its structure. The `matrix_output` select entity uses the `{number}` placeholder.
