@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- hassfest and HACS validation workflow, run on every push to `main`, every pull request and weekly
+- `issue_tracker`, `categories` (`media_entertainment.tv_streaming`) and `connectivity` (`network`) in `manifest.json`
+- `loggers` in `manifest.json`, so enabling debug logging for the integration also shows the `hdmimatrix` library's messages
+- Brand icon and logo in `custom_components/avgear_matrix/brand/`, which Home Assistant 2026.3 and later use in place of the brands repository
 ### Removed
+- The `icon` key from `manifest.json`, which is not a manifest field, and `iot_class` from `hacs.json`, which HACS does not accept
 ### Changed
+- `integration_type` is now `device` instead of the default `hub`, since each entry is one matrix
 ### Fixed
+- The host and port fields in the setup form had no labels
+- The setup form showed no message when the device did not answer like an AVGear matrix (`unsupported_model`)
+- The output selects did not get their icon
 ### Deprecated
 ### Security
 

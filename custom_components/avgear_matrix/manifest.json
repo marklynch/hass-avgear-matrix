@@ -1,11 +1,23 @@
 {
   "domain": "avgear_matrix",
   "name": "AVGear Matrix",
-  "icon": "mdi:video-switch",
-  "codeowners": ["@marklynch"],
+  "categories": [
+    "media_entertainment.tv_streaming"
+  ],
+  "codeowners": [
+    "@marklynch"
+  ],
   "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
   "documentation": "https://github.com/marklynch/hass-avgear-matrix",
+  "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/marklynch/hass-avgear-matrix/issues",
+  "loggers": [
+    "hdmimatrix"
+  ],
   "requirements": [
     "hdmimatrix==0.8.0"
   ],

@@ -4,11 +4,14 @@
             "already_configured": "Cet appareil est déjà configuré"
         },
         "error": {
-            "cannot_connect": "Échec de la connexion"
+            "cannot_connect": "Échec de la connexion",
+            "unsupported_model": "L'appareil n'a pas répondu comme une matrice AVGear prise en charge"
         },
         "step": {
             "user": {
                 "data": {
+                    "host": "Hôte",
+                    "port": "Port"
                 },
                 "data_description": {
                     "host": "Le nom d'hôte ou l'adresse IP de votre appareil matrice AVGear.",
