@@ -8,63 +8,15 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import entity_registry as er
+from homeassistant.core import HomeAssistant
 
-from custom_components.avgear_matrix.const import DOMAIN
-
-from .conftest import FakeMatrix
-
-
-async def _setup(hass: HomeAssistant, port: int) -> MockConfigEntry:
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={"host": "127.0.0.1", "port": port},
-        unique_id=f"127.0.0.1:{port}",
-    )
-    entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    return entry
-
-
-def _entity_keys(hass: HomeAssistant, entry: MockConfigEntry) -> list[str]:
-    """Return each entity's unique ID without the device ID prefix."""
-    prefix = f"{entry.runtime_data.device_id}_"
-    return sorted(
-        e.unique_id.removeprefix(prefix)
-        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    )
-
-
-def _state(hass: HomeAssistant, entry: MockConfigEntry, key: str) -> State:
-    unique_id = f"{entry.runtime_data.device_id}_{key}"
-    for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
-        if e.unique_id == unique_id:
-            state = hass.states.get(e.entity_id)
-            assert state is not None
-            return state
-    raise AssertionError(f"No entity with unique ID {unique_id}")
-
-
-ALL_ENTITIES = [
-    "device_name",
-    "device_type",
-    "firmware_version",
-    "hdbt_power",
-    "lib_version",
-    "matrix_output_1",
-    "matrix_output_2",
-    "matrix_output_3",
-    "matrix_output_4",
-    "num_inputs",
-    "num_outputs",
-    "output_1_power",
-    "output_2_power",
-    "output_3_power",
-    "output_4_power",
-    "power",
-]
+from .conftest import (
+    ALL_ENTITIES,
+    FakeMatrix,
+    entity_keys as _entity_keys,
+    entity_state as _state,
+    setup_integration as _setup,
+)
 
 
 @pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)

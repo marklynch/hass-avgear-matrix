@@ -71,6 +71,10 @@ class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn the matrix on."""
         result = await self.coordinator.async_power_on()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power on matrix")
@@ -79,6 +83,10 @@ class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn the matrix off."""
         result = await self.coordinator.async_power_off()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power off matrix")
@@ -98,8 +106,8 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Return true if the matrix is powered on."""
-        return bool(self.coordinator.is_powered_on)
+        """Return true if the last poll succeeded and the matrix is on."""
+        return super().available and bool(self.coordinator.is_powered_on)
 
     @property
     def is_on(self) -> bool | None:
@@ -110,6 +118,10 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn HdBT on."""
         result = await self.coordinator.async_hdbt_power_on()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power on HdBT")
@@ -118,6 +130,10 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
         """Turn HdBT off."""
         result = await self.coordinator.async_hdbt_power_off()
         if result:
+            # Show the new state now: a refresh requested within 10 seconds
+            # of the last one is delayed. Notify every entity, since power
+            # also decides whether the other controls are available.
+            self.coordinator.async_update_listeners()
             await self.coordinator.async_request_refresh()
         else:
             _LOGGER.warning("Failed to power off HdBT")
@@ -138,8 +154,8 @@ class AvgearMatrixOutputSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Return true if the matrix is powered on."""
-        return bool(self.coordinator.is_powered_on)
+        """Return true if the last poll succeeded and the matrix is on."""
+        return super().available and bool(self.coordinator.is_powered_on)
 
     @property
     def is_on(self) -> bool | None:

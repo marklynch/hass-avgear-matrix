@@ -26,10 +26,14 @@ def _crockford32_encode(n: int) -> str:
 def normalize_host(host: str) -> str:
     """Return the one canonical spelling of a host, so one device is one host.
 
-    An IP address is reduced to its canonical form (IPv6 can be written
-    several ways), and a hostname is lowercased, since DNS names are
-    case-insensitive.
+    Surrounding whitespace is removed. An IP address is reduced to its
+    canonical form (IPv6 can be written several ways), and a hostname is
+    lowercased, since DNS names are case-insensitive.
+
+    Changing this changes every device ID built from it, and so every entity
+    ID. tests/test_device_id.py pins known values to catch that.
     """
+    host = host.strip()
     try:
         return ipaddress.ip_address(host).compressed
     except ValueError:

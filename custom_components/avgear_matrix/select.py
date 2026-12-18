@@ -59,8 +59,8 @@ class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
 
     @property
     def available(self) -> bool:
-        """Return true if the matrix is powered on."""
-        return bool(self.coordinator.is_powered_on)
+        """Return true if the last poll succeeded and the matrix is on."""
+        return super().available and bool(self.coordinator.is_powered_on)
 
     @property
     def current_option(self):
