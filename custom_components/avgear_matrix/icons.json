@@ -1,7 +1,7 @@
 {
   "entity": {
     "select":{
-      "switch_input": {
+      "matrix_output": {
         "default": "mdi:video-switch-outline"
       }
     }

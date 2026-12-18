@@ -7,9 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- hassfest and HACS validation workflow, run on every push to `main`, every pull request and weekly
+- `issue_tracker` link in `manifest.json`
 ### Removed
+- The `icon` key from `manifest.json`, which is not a manifest field, and `iot_class` from `hacs.json`, which HACS does not accept
 ### Changed
 ### Fixed
+- The host and port fields in the setup form had no labels
+- The setup form showed no message when the device did not answer like an AVGear matrix (`unsupported_model`)
+- The output selects did not get their icon
 ### Deprecated
 ### Security
 

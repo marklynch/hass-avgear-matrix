@@ -53,6 +53,8 @@ pip install -r requirements_test.txt
 python3 -m pytest
 ```
 
+`.github/workflows/validate.yml` runs hassfest and HACS validation on the same triggers and weekly. To run hassfest locally: `docker run --rm --platform linux/amd64 -v "$PWD/custom_components:/github/workspace/custom_components:ro" ghcr.io/home-assistant/hassfest`.
+
 `tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. It tracks routing, output power and HdBT power, so commands change what later queries report. Parametrize it indirectly to set its options, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`:
 - `powered_on`, `device_type` (`"HDBaseT Matrix"` by default; anything without "HDBaseT" has no HdBT switch), `name` (`""` for none), `ports` (number of inputs `STA_IN` reports, 4 by default)
 - `boot_time`: seconds after power-on during which it answers nothing. An autouse fixture sets `POWER_ON_DELAY` to 0 so tests do not wait; patch it back to test the wait.

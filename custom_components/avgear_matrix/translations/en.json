@@ -4,11 +4,14 @@
             "already_configured": "This device is already configured"
         },
         "error": {
-            "cannot_connect": "Failed to connect"
+            "cannot_connect": "Failed to connect",
+            "unsupported_model": "The device did not respond like a supported AVGear matrix"
         },
         "step": {
             "user": {
                 "data": {
+                    "host": "Host",
+                    "port": "Port"
                 },
                 "data_description": {
                     "host": "The hostname or IP address of your AVGear Matrix device.",
