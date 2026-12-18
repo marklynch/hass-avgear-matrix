@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 ### Removed
 ### Changed
+### Fixed
+### Deprecated
+### Security
+
+## [1.1.0] - 2026-12-18
+### Changed
 - Updated `hdmimatrix` to 0.8.0
 - The matrix is no longer powered on every time Home Assistant starts or the integration reloads, so it stays off if it was switched off. If it is off at startup, its controls show as unavailable, and the output selects, output switches and HdBT switch appear once it is switched on. It is still powered on once when the device is first added
 - Polls of a powered-off matrix no longer send queries it does not answer, which made each poll take several seconds
