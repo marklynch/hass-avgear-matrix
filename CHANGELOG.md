@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - hassfest and HACS validation workflow, run on every push to `main`, every pull request and weekly
+- Dependabot configuration, which opens a monthly PR to update the pinned GitHub Actions
 - `issue_tracker`, `categories` (`media_entertainment.tv_streaming`) and `connectivity` (`network`) in `manifest.json`
 - `loggers` in `manifest.json`, so enabling debug logging for the integration also shows the `hdmimatrix` library's messages
 - Brand icon and logo in `custom_components/avgear_matrix/brand/`, which Home Assistant 2026.3 and later use in place of the brands repository

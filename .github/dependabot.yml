@@ -1,0 +1,15 @@
+# Keeps the SHA-pinned GitHub Actions in .github/workflows up to date: Dependabot
+# opens a PR that updates both the commit SHA and the version comment.
+#
+# Python packages are left out on purpose: the hdmimatrix pin in
+# requirements_test.txt must match manifest.json, which Dependabot doesn't know.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # One PR for all action updates, rather than one per action.
+      github-actions:
+        patterns: ["*"]
