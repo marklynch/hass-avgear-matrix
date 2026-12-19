@@ -1,4 +1,4 @@
 # Test dependencies. Install with: pip install -r requirements_test.txt
 # Keep hdmimatrix in step with "requirements" in manifest.json.
 pytest-homeassistant-custom-component==0.13.316
-hdmimatrix==0.8.0
+hdmimatrix==0.9.1

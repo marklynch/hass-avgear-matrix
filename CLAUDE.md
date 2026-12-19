@@ -51,7 +51,7 @@ This integration runs inside Home Assistant. For local development, copy or syml
 
 Install the `hdmimatrix` library (used by HA):
 ```bash
-pip install hdmimatrix==0.8.0
+pip install hdmimatrix==0.9.1
 ```
 
 ## Tests

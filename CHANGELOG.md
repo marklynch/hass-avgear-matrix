@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+### Changed
+### Removed
+### Fixed
+### Deprecated
+### Security
+
+## [1.2.0] - 2026-12-19
+### Added
 - hassfest and HACS validation workflow, run on every push to `main`, every pull request and weekly
 - Dependabot configuration, which opens a monthly PR to update the pinned GitHub Actions
 - Release workflow: merging a pull request that bumps `version` in `manifest.json` creates the tag and GitHub release, after checking the changelog and `hdmimatrix` pins, running the tests and validation, and a maintainer's approval
@@ -16,13 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - The `icon` key from `manifest.json`, which is not a manifest field, and `iot_class` from `hacs.json`, which HACS does not accept
 ### Changed
+- Updated `hdmimatrix` to 0.9.1
+- The `hdmimatrix` library no longer logs every connect and disconnect (some twice) or an error on every poll while the matrix is offline. Its messages now appear only with debug logging turned on for the integration
 - `integration_type` is now `device` instead of the default `hub`, since each entry is one matrix
 ### Fixed
 - The host and port fields in the setup form had no labels
 - The setup form showed no message when the device did not answer like an AVGear matrix (`unsupported_model`)
 - The output selects did not get their icon
-### Deprecated
-### Security
+- An output switch turned off and on again within a second showed as off until the next poll (`hdmimatrix` 0.9.0)
+- An unreachable matrix could hold up every action for around two minutes while a connection attempt hung; connecting now gives up after 5 seconds (`hdmimatrix` 0.9.0)
+- A reply that arrived late could be read as the answer to the next query, showing the wrong value until the next poll (`hdmimatrix` 0.9.0)
 
 ## [1.1.0] - 2026-12-18
 ### Changed
