@@ -2,8 +2,9 @@ name: Release
 
 # Releases come from the version in manifest.json, so it can't disagree with the
 # tag. To release, bump "version" in manifest.json and move the [Unreleased]
-# changelog entries under a "## [x.y.z]" heading, in one pull request. Merging it
-# creates the v<version> tag and the GitHub release (which HACS offers).
+# changelog entries under a "## [x.y.z]" heading, in one pull request. Merging it,
+# then approving the "release" environment, creates the v<version> tag and the
+# GitHub release (which HACS offers).
 #
 # On pull requests this only runs the checks, so problems show up before merging.
 # On pushes to main it releases when manifest.json has a version with no tag yet.
@@ -54,6 +55,12 @@ jobs:
     needs: [check, tests, validate]
     if: github.event_name == 'push' && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
+    # The "release" environment requires approval, so each release waits for a
+    # maintainer after the tests and validation pass: open the run and choose
+    # "Review deployments". It accepts only the main branch.
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.check.outputs.tag }}
     permissions:
       # Required to create the tag and the release.
       contents: write
