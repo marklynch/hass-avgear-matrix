@@ -1,16 +1,11 @@
 """Select platform for AVGear Matrix."""
 
-import logging
-
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.config_entries import ConfigEntry
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-
-_LOGGER = logging.getLogger(__name__)
 
 
 SELECT_DESCRIPTION = SelectEntityDescription(
@@ -70,29 +65,5 @@ class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Change the input for this output."""
-        try:
-            # Convert option back to int and route to this output
-            input_num = int(option)
-
-            # Use coordinator method instead of direct matrix access
-            result = await self.coordinator.async_route_input_to_output(
-                input_num, self.output_num
-            )
-
-            if result:
-                # Trigger state update for this entity and any others watching the same data
-                self.async_write_ha_state()
-            else:
-                _LOGGER.warning(
-                    "Failed to route input %s to output %s", input_num, self.output_num
-                )
-
-        except ValueError:
-            _LOGGER.error("Invalid input option: %s", option)
-        except Exception as err:
-            _LOGGER.error(
-                "Failed to route input %s to output %s: %s",
-                option,
-                self.output_num,
-                err,
-            )
+        await self.coordinator.async_route_input_to_output(int(option), self.output_num)
+        self.async_write_ha_state()

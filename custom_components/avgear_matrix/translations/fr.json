@@ -58,5 +58,28 @@
                 "name": "Sortie {number}"
             }
         }
+    },
+    "exceptions": {
+        "power_on_failed": {
+            "message": "Impossible d'allumer la matrice : {error}"
+        },
+        "power_off_failed": {
+            "message": "Impossible d'éteindre la matrice : {error}"
+        },
+        "hdbt_power_on_failed": {
+            "message": "Impossible d'activer l'alimentation HdBT : {error}"
+        },
+        "hdbt_power_off_failed": {
+            "message": "Impossible de désactiver l'alimentation HdBT : {error}"
+        },
+        "output_on_failed": {
+            "message": "Impossible d'activer la sortie {output} : {error}"
+        },
+        "output_off_failed": {
+            "message": "Impossible de désactiver la sortie {output} : {error}"
+        },
+        "route_failed": {
+            "message": "Impossible d'acheminer l'entrée {input} vers la sortie {output} : {error}"
+        }
     }
 }

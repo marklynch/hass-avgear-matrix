@@ -9,6 +9,9 @@ import pytest
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+
+from custom_components.avgear_matrix.const import DOMAIN
 
 from .conftest import FakeMatrix, entity_state, setup_integration
 
@@ -125,3 +128,68 @@ async def test_power_on_when_already_on_does_not_wait(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+# Each control: (domain, service, entity key, service data, translation key).
+FAILING_ACTIONS = [
+    ("select", "select_option", "matrix_output_2", {"option": "3"}, "route_failed"),
+    ("switch", "turn_off", "output_1_power", {}, "output_off_failed"),
+    ("switch", "turn_off", "hdbt_power", {}, "hdbt_power_off_failed"),
+    ("switch", "turn_off", "power", {}, "power_off_failed"),
+]
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "key", "data", "translation_key"), FAILING_ACTIONS
+)
+async def test_action_fails_when_unreachable(
+    hass: HomeAssistant,
+    fake_matrix: FakeMatrix,
+    domain: str,
+    service: str,
+    key: str,
+    data: dict[str, str],
+    translation_key: str,
+) -> None:
+    """An action on an unreachable matrix raises, and the state stays as it was."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    before = entity_state(hass, entry, key).state
+    # No poll runs before the action, so the entity is still available.
+    await fake_matrix.stop()
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _call(hass, domain, service, entity_state(hass, entry, key).entity_id, **data)
+
+    assert exc_info.value.translation_domain == DOMAIN
+    assert exc_info.value.translation_key == translation_key
+    assert entity_state(hass, entry, key).state == before
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("domain", "service", "key", "data", "translation_key"), FAILING_ACTIONS
+)
+async def test_action_fails_without_reply(
+    hass: HomeAssistant,
+    fake_matrix: FakeMatrix,
+    domain: str,
+    service: str,
+    key: str,
+    data: dict[str, str],
+    translation_key: str,
+) -> None:
+    """A command the matrix does not answer raises, and the state stays as it was."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    before = entity_state(hass, entry, key).state
+    answer = fake_matrix.reply
+    # Answer queries as usual, but ignore the command itself.
+    commands = ("OUT02:03", "$OUT01", "PHDBTOFF", "PowerOFF")
+    fake_matrix.reply = lambda cmd: "" if cmd in commands else answer(cmd)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await _call(hass, domain, service, entity_state(hass, entry, key).entity_id, **data)
+
+    assert exc_info.value.translation_key == translation_key
+    assert exc_info.value.translation_placeholders["error"] == "the matrix did not reply"
+    assert entity_state(hass, entry, key).state == before
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
