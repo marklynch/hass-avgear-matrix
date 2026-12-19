@@ -58,5 +58,28 @@
                 "name": "Salida {number}"
             }
         }
+    },
+    "exceptions": {
+        "power_on_failed": {
+            "message": "No se pudo encender la matriz: {error}"
+        },
+        "power_off_failed": {
+            "message": "No se pudo apagar la matriz: {error}"
+        },
+        "hdbt_power_on_failed": {
+            "message": "No se pudo encender la alimentación HdBT: {error}"
+        },
+        "hdbt_power_off_failed": {
+            "message": "No se pudo apagar la alimentación HdBT: {error}"
+        },
+        "output_on_failed": {
+            "message": "No se pudo encender la salida {output}: {error}"
+        },
+        "output_off_failed": {
+            "message": "No se pudo apagar la salida {output}: {error}"
+        },
+        "route_failed": {
+            "message": "No se pudo enrutar la entrada {input} a la salida {output}: {error}"
+        }
     }
 }

@@ -58,5 +58,28 @@
                 "name": "Output {number}"
             }
         }
+    },
+    "exceptions": {
+        "power_on_failed": {
+            "message": "Could not switch the matrix on: {error}"
+        },
+        "power_off_failed": {
+            "message": "Could not switch the matrix off: {error}"
+        },
+        "hdbt_power_on_failed": {
+            "message": "Could not switch HdBT power on: {error}"
+        },
+        "hdbt_power_off_failed": {
+            "message": "Could not switch HdBT power off: {error}"
+        },
+        "output_on_failed": {
+            "message": "Could not switch output {output} on: {error}"
+        },
+        "output_off_failed": {
+            "message": "Could not switch output {output} off: {error}"
+        },
+        "route_failed": {
+            "message": "Could not route input {input} to output {output}: {error}"
+        }
     }
 }

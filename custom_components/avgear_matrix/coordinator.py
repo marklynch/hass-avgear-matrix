@@ -6,7 +6,8 @@ import asyncio
 import hashlib
 import ipaddress
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 _CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -53,6 +54,7 @@ from hdmimatrix import AsyncHDMIMatrix
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -140,111 +142,104 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
                 f"Error communicating with AVGear Matrix: {error}"
             ) from error
 
-    async def async_power_on(self) -> bool:
+    @asynccontextmanager
+    async def _async_action(
+        self, translation_key: str, **placeholders: str
+    ) -> AsyncIterator[None]:
+        """Hold the lock and the connection open for one action.
+
+        A connection failure raises HomeAssistantError with the message named
+        by translation_key, so the user sees that the action failed.
+        """
+        try:
+            async with self._lock, self.matrix:
+                yield
+        except (OSError, RuntimeError) as err:
+            # hdmimatrix raises HDMIMatrixConnectionError (both) when it
+            # cannot connect or the connection drops mid-request.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=translation_key,
+                translation_placeholders={**placeholders, "error": str(err)},
+            ) from err
+
+    @staticmethod
+    def _require_reply(reply: str) -> None:
+        """Fail the action if the matrix did not answer the command.
+
+        hdmimatrix returns an empty reply when the read times out, e.g. when
+        the matrix is off and ignores the command. TimeoutError is an OSError,
+        so _async_action reports it like a connection failure.
+        """
+        if not reply:
+            raise TimeoutError("the matrix did not reply")
+
+    async def async_power_on(self) -> None:
         """Power on the matrix."""
-        try:
-            async with self._lock, self.matrix:
-                was_on = self.is_powered_on
-                result = await self.matrix.power_on()
-                _LOGGER.debug("Power on result: %s", result)
-                if result:
-                    self.is_powered_on = True
-                    if not was_on:
-                        # Give the matrix time to boot before anything queries
-                        # it. Holding the lock keeps polls waiting meanwhile.
-                        await asyncio.sleep(POWER_ON_DELAY)
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power on matrix: %s", err)
-            return False
+        async with self._async_action("power_on_failed"):
+            was_on = self.is_powered_on
+            reply = await self.matrix.power_on()
+            _LOGGER.debug("Power on reply: %s", reply)
+            self._require_reply(reply)
+            self.is_powered_on = True
+            if not was_on:
+                # Give the matrix time to boot before anything queries it.
+                # Holding the lock keeps polls waiting meanwhile.
+                await asyncio.sleep(POWER_ON_DELAY)
 
-    async def async_power_off(self) -> bool:
+    async def async_power_off(self) -> None:
         """Power off the matrix."""
-        try:
-            async with self._lock, self.matrix:
-                result = await self.matrix.power_off()
-                _LOGGER.debug("Power off result: %s", result)
-                if result:
-                    self.is_powered_on = False
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power off matrix: %s", err)
-            return False
+        async with self._async_action("power_off_failed"):
+            reply = await self.matrix.power_off()
+            _LOGGER.debug("Power off reply: %s", reply)
+            self._require_reply(reply)
+            self.is_powered_on = False
 
-    async def async_hdbt_power_on(self) -> bool:
+    async def async_hdbt_power_on(self) -> None:
         """Power on HdBT."""
-        try:
-            async with self._lock, self.matrix:
-                result = await self.matrix.hdbt_power_on()
-                _LOGGER.debug("HdBT power on result: %s", result)
-                if result:
-                    self.is_hdbt_powered_on = True
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power on HdBT: %s", err)
-            return False
+        async with self._async_action("hdbt_power_on_failed"):
+            reply = await self.matrix.hdbt_power_on()
+            _LOGGER.debug("HdBT power on reply: %s", reply)
+            self._require_reply(reply)
+            self.is_hdbt_powered_on = True
 
-    async def async_hdbt_power_off(self) -> bool:
+    async def async_hdbt_power_off(self) -> None:
         """Power off HdBT."""
-        try:
-            async with self._lock, self.matrix:
-                result = await self.matrix.hdbt_power_off()
-                _LOGGER.debug("HdBT power off result: %s", result)
-                if result:
-                    self.is_hdbt_powered_on = False
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power off HdBT: %s", err)
-            return False
+        async with self._async_action("hdbt_power_off_failed"):
+            reply = await self.matrix.hdbt_power_off()
+            _LOGGER.debug("HdBT power off reply: %s", reply)
+            self._require_reply(reply)
+            self.is_hdbt_powered_on = False
 
-    async def async_output_on(self, output_num: int) -> bool:
+    async def async_output_on(self, output_num: int) -> None:
         """Power on an individual output."""
-        try:
-            async with self._lock, self.matrix:
-                result = await self.matrix.output_on(output_num)
-                _LOGGER.debug("Output %s on result: %s", output_num, result)
-                if result:
-                    self.output_power_status[output_num] = await self.matrix.is_output_on(output_num)
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power on output %s: %s", output_num, err)
-            return False
+        output = str(output_num)
+        async with self._async_action("output_on_failed", output=output):
+            reply = await self.matrix.output_on(output_num)
+            _LOGGER.debug("Output %s on reply: %s", output_num, reply)
+            self._require_reply(reply)
+            self.output_power_status[output_num] = await self.matrix.is_output_on(output_num)
 
-    async def async_output_off(self, output_num: int) -> bool:
+    async def async_output_off(self, output_num: int) -> None:
         """Power off an individual output."""
-        try:
-            async with self._lock, self.matrix:
-                result = await self.matrix.output_off(output_num)
-                _LOGGER.debug("Output %s off result: %s", output_num, result)
-                if result:
-                    self.output_power_status[output_num] = await self.matrix.is_output_on(output_num)
-                return result
-        except Exception as err:
-            _LOGGER.error("Failed to power off output %s: %s", output_num, err)
-            return False
+        output = str(output_num)
+        async with self._async_action("output_off_failed", output=output):
+            reply = await self.matrix.output_off(output_num)
+            _LOGGER.debug("Output %s off reply: %s", output_num, reply)
+            self._require_reply(reply)
+            self.output_power_status[output_num] = await self.matrix.is_output_on(output_num)
 
-    async def async_route_input_to_output(
-        self, input_num: int, output_num: int
-    ) -> bool:
+    async def async_route_input_to_output(self, input_num: int, output_num: int) -> None:
         """Route input to output."""
-        try:
-            async with self._lock, self.matrix:
-                # Ensure the output is powered on before routing
-                result = await self.matrix.output_on(output_num)
-
-                # Now route the input to the output
-                result = await self.matrix.route_input_to_output(input_num, output_num)
-                _LOGGER.debug(
-                    "Routed input %s to output %s: %s", input_num, output_num, result
-                )
-                # Update internal state immediately
-                self.update_output_state(output_num, input_num)
-                return result
-        except Exception as err:
-            _LOGGER.error(
-                "Failed to route input %s to output %s: %s", input_num, output_num, err
-            )
-            return False
+        placeholders = {"input": str(input_num), "output": str(output_num)}
+        async with self._async_action("route_failed", **placeholders):
+            # Ensure the output is powered on before routing
+            await self.matrix.output_on(output_num)
+            reply = await self.matrix.route_input_to_output(input_num, output_num)
+            _LOGGER.debug("Routed input %s to output %s: %s", input_num, output_num, reply)
+            self._require_reply(reply)
+            # Update internal state immediately
+            self.update_output_state(output_num, input_num)
 
     async def _async_load_device_info(self) -> None:
         """Load static device details from the matrix.

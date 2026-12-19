@@ -1,7 +1,5 @@
 """Switch platform for AVGear Matrix."""
 
-import logging
-
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.config_entries import ConfigEntry
 
@@ -9,8 +7,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-
-_LOGGER = logging.getLogger(__name__)
 
 POWER_SWITCH_DESCRIPTION = SwitchEntityDescription(
     key="power",
@@ -69,27 +65,21 @@ class AvgearMatrixPowerSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn the matrix on."""
-        result = await self.coordinator.async_power_on()
-        if result:
-            # Show the new state now: a refresh requested within 10 seconds
-            # of the last one is delayed. Notify every entity, since power
-            # also decides whether the other controls are available.
-            self.coordinator.async_update_listeners()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power on matrix")
+        await self.coordinator.async_power_on()
+        # Show the new state now: a refresh requested within 10 seconds of
+        # the last one is delayed. Notify every entity, since power also
+        # decides whether the other controls are available.
+        self.coordinator.async_update_listeners()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn the matrix off."""
-        result = await self.coordinator.async_power_off()
-        if result:
-            # Show the new state now: a refresh requested within 10 seconds
-            # of the last one is delayed. Notify every entity, since power
-            # also decides whether the other controls are available.
-            self.coordinator.async_update_listeners()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power off matrix")
+        await self.coordinator.async_power_off()
+        # Show the new state now: a refresh requested within 10 seconds of
+        # the last one is delayed. Notify every entity, since power also
+        # decides whether the other controls are available.
+        self.coordinator.async_update_listeners()
+        await self.coordinator.async_request_refresh()
 
 
 class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
@@ -116,27 +106,21 @@ class AvgearMatrixHdbtPowerSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn HdBT on."""
-        result = await self.coordinator.async_hdbt_power_on()
-        if result:
-            # Show the new state now: a refresh requested within 10 seconds
-            # of the last one is delayed. Notify every entity, since power
-            # also decides whether the other controls are available.
-            self.coordinator.async_update_listeners()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power on HdBT")
+        await self.coordinator.async_hdbt_power_on()
+        # Show the new state now: a refresh requested within 10 seconds of
+        # the last one is delayed. Notify every entity, since power also
+        # decides whether the other controls are available.
+        self.coordinator.async_update_listeners()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn HdBT off."""
-        result = await self.coordinator.async_hdbt_power_off()
-        if result:
-            # Show the new state now: a refresh requested within 10 seconds
-            # of the last one is delayed. Notify every entity, since power
-            # also decides whether the other controls are available.
-            self.coordinator.async_update_listeners()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power off HdBT")
+        await self.coordinator.async_hdbt_power_off()
+        # Show the new state now: a refresh requested within 10 seconds of
+        # the last one is delayed. Notify every entity, since power also
+        # decides whether the other controls are available.
+        self.coordinator.async_update_listeners()
+        await self.coordinator.async_request_refresh()
 
 
 class AvgearMatrixOutputSwitch(CoordinatorEntity, SwitchEntity):
@@ -164,18 +148,12 @@ class AvgearMatrixOutputSwitch(CoordinatorEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs) -> None:
         """Turn this output on."""
-        result = await self.coordinator.async_output_on(self.output_num)
-        if result:
-            self.async_write_ha_state()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power on output %s", self.output_num)
+        await self.coordinator.async_output_on(self.output_num)
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs) -> None:
         """Turn this output off."""
-        result = await self.coordinator.async_output_off(self.output_num)
-        if result:
-            self.async_write_ha_state()
-            await self.coordinator.async_request_refresh()
-        else:
-            _LOGGER.warning("Failed to power off output %s", self.output_num)
+        await self.coordinator.async_output_off(self.output_num)
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
