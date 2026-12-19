@@ -27,9 +27,15 @@ Key data flow:
 - `sensor.py`: Diagnostic sensors for the device name, type, firmware version, input and output counts, and `hdmimatrix` library version. Created at setup; the device details show as unknown until they load.
 - `config_flow.py`: Single-step user flow taking a host (IP address or hostname, whitespace stripped) and port. It refuses a host and port already configured, comparing hosts normalized by `normalize_host`. It then connects, powers the matrix on, waits `POWER_ON_DELAY` and checks that the device answers the name query (`unsupported_model` if not, `cannot_connect` if unreachable).
 
-## Versioning
+## Versioning and releases
 
-Both `manifest.json` and `CHANGELOG.md` must be updated together when releasing. The `hdmimatrix` library version in `requirements` must also match.
+`version` in `manifest.json` is the single source of truth: never push release tags by hand. To release, open one pull request that:
+- bumps `version` in `manifest.json` (x.y.z, higher than the latest release)
+- moves the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and leaves an empty `[Unreleased]` section with the usual subheadings
+
+Merging it starts the release: `.github/workflows/release.yml` runs the tests and validation, waits for approval on the `release` environment (the run's "Review deployments" button), then creates the `vx.y.z` tag and the GitHub release (which is what HACS offers), with that changelog section as the notes. A tag created this way doesn't start other workflows, so anything that must happen on release belongs in `release.yml`.
+
+`.github/scripts/release_check.py` runs on every pull request and push to `main`. It checks that the `hdmimatrix` pin is the same in `manifest.json`, `requirements_test.txt` and the install command below, and, when the version has no tag yet, that it is higher than the latest release and has a non-empty changelog section. `tests/test_release_check.py` covers it.
 
 ## Brand images
 
@@ -57,7 +63,7 @@ pip install -r requirements_test.txt
 python3 -m pytest
 ```
 
-`.github/workflows/validate.yml` runs hassfest and HACS validation on the same triggers and weekly. To run hassfest locally: `docker run --rm --platform linux/amd64 -v "$PWD/custom_components:/github/workspace/custom_components:ro" ghcr.io/home-assistant/hassfest`.
+`.github/workflows/validate.yml` runs hassfest and HACS validation on the same triggers and weekly. `release.yml` runs both before releasing. To run hassfest locally: `docker run --rm --platform linux/amd64 -v "$PWD/custom_components:/github/workspace/custom_components:ro" ghcr.io/home-assistant/hassfest`.
 
 `tests/conftest.py` provides a `fake_matrix` fixture: a local TCP server speaking the matrix's ASCII protocol that, like the real device, answers only power commands while off. It tracks routing, output power and HdBT power, so commands change what later queries report. Parametrize it indirectly to set its options, e.g. `@pytest.mark.parametrize("fake_matrix", [{"powered_on": False}], indirect=True)`:
 - `powered_on`, `device_type` (`"HDBaseT Matrix"` by default; anything without "HDBaseT" has no HdBT switch), `name` (`""` for none), `ports` (number of inputs `STA_IN` reports, 4 by default)
@@ -65,6 +71,6 @@ python3 -m pytest
 
 Assert on `fake_matrix.commands` to check what was sent. `await fake_matrix.stop()` / `start()` take it off the network and bring it back on the same port. `conftest.py` also has `setup_integration()`, `entity_keys()`, `entity_state()` and `ALL_ENTITIES`.
 
-Test files: `test_init.py` (setup), `test_config_flow.py`, `test_controls.py` (commands sent by each control), `test_polling.py` (unreachable and switched-off matrix), `test_entities.py` (sensors, device entry, reload, port counts), and `test_device_id.py`, which pins known device IDs: the ID is part of every entity ID, so only change those values as a deliberate, documented breaking change. `config-flow-test-coverage` and `test-coverage` are `done` in `quality_scale.yaml`.
+Test files: `test_init.py` (setup), `test_config_flow.py`, `test_controls.py` (commands sent by each control), `test_polling.py` (unreachable and switched-off matrix), `test_entities.py` (sensors, device entry, reload, port counts), `test_release_check.py` (the release check), and `test_device_id.py`, which pins known device IDs: the ID is part of every entity ID, so only change those values as a deliberate, documented breaking change. `config-flow-test-coverage` and `test-coverage` are `done` in `quality_scale.yaml`.
 
 Keep `hdmimatrix` in `requirements_test.txt` in step with `manifest.json`.

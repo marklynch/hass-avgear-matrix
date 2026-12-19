@@ -8,6 +8,8 @@ on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
+  # Lets the release workflow run this before releasing.
+  workflow_call:
 
 permissions:
   contents: read
