@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 ### Changed
+- Updated `hdmimatrix` to 0.10.0. It changes nothing in Home Assistant: it is now tested on Python 3.14, the version Home Assistant uses, and no longer supports Python 3.10
+- The tests now run against Home Assistant 2026.10 on Python 3.14, instead of Home Assistant 2026.2 on Python 3.13
 ### Removed
 ### Fixed
 - Choosing an input for an output that was switched off turns the output on, and its switch now shows that straight away instead of after the next poll
