@@ -58,10 +58,10 @@ class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
         return super().available and bool(self.coordinator.is_powered_on)
 
     @property
-    def current_option(self):
-        """Return the current input for this output."""
+    def current_option(self) -> str | None:
+        """Return the current input for this output, or None if unknown."""
         current_input = self.coordinator.data.get(self.output_num)
-        return str(current_input) if current_input else "1"
+        return str(current_input) if current_input else None
 
     async def async_select_option(self, option: str) -> None:
         """Change the input for this output."""

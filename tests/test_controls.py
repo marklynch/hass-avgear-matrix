@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
@@ -64,6 +64,17 @@ async def test_select_powers_output_on(
 
     assert fake_matrix.output_power[2]
     assert entity_state(hass, entry, "output_2_power").state == "on"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_select_unknown_input(hass: HomeAssistant, fake_matrix: FakeMatrix) -> None:
+    """An output the matrix reports no input for shows unknown, not input 1."""
+    del fake_matrix.routing[2]
+    entry = await setup_integration(hass, fake_matrix.port)
+
+    assert entity_state(hass, entry, "matrix_output_2").state == STATE_UNKNOWN
+    assert entity_state(hass, entry, "matrix_output_1").state == "1"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
