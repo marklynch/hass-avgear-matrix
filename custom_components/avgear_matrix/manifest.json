@@ -19,7 +19,7 @@
     "hdmimatrix"
   ],
   "requirements": [
-    "hdmimatrix==0.9.1"
+    "hdmimatrix==0.10.0"
   ],
   "version": "1.2.0"
 }

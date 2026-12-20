@@ -51,12 +51,12 @@ This integration runs inside Home Assistant. For local development, copy or syml
 
 Install the `hdmimatrix` library (used by HA):
 ```bash
-pip install hdmimatrix==0.9.1
+pip install hdmimatrix==0.10.0
 ```
 
 ## Tests
 
-Tests use `pytest-homeassistant-custom-component`, which runs a real Home Assistant (it needs Python 3.13). They run on every push to `main` and every pull request (`.github/workflows/tests.yml`).
+Tests use `pytest-homeassistant-custom-component`, which runs a real Home Assistant (it needs Python 3.14). They run on every push to `main` and every pull request (`.github/workflows/tests.yml`).
 
 ```bash
 pip install -r requirements_test.txt
