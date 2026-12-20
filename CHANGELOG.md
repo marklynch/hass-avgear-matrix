@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 ### Removed
 ### Fixed
+- Choosing an input for an output that was switched off turns the output on, and its switch now shows that straight away instead of after the next poll
 - A failed route, power or output change now shows an error in Home Assistant instead of looking successful. This covers both an unreachable matrix and a command it does not answer, and the entity keeps its previous state
 ### Deprecated
 ### Security
