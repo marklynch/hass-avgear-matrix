@@ -61,7 +61,10 @@ async def async_remove_config_entry_device(
     config_entry: AVGearMatrixConfigEntry,
     device_entry: DeviceEntry,
 ) -> bool:
-    """Remove a config entry from a device."""
-    # TODO fix unloading device for AVGear
-    # Are there any checks that should be run?
-    return True
+    """Allow removing a device only if it is not the matrix in use.
+
+    The matrix in use is recreated on every poll, so removing it would do
+    nothing. Another device of this entry is stale, e.g. one left from before
+    a device ID change, and can go.
+    """
+    return (DOMAIN, config_entry.runtime_data.device_id) not in device_entry.identifiers
