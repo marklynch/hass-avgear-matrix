@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 
 from custom_components.avgear_matrix.const import DOMAIN
 
@@ -70,6 +70,19 @@ async def test_unreachable_host_shows_cannot_connect(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+    assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.parametrize("port", [0, 65536])
+async def test_port_out_of_range_is_refused(hass: HomeAssistant, port: int) -> None:
+    """A port outside 1-65535 is refused before anything connects."""
+    flow_id = await _start_flow(hass)
+
+    with pytest.raises(InvalidData):
+        await hass.config_entries.flow.async_configure(
+            flow_id, {"host": "127.0.0.1", "port": port}
+        )
+
     assert not hass.config_entries.async_entries(DOMAIN)
 
 
