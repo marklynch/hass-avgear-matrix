@@ -230,11 +230,16 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
             self.output_power_status[output_num] = await self.matrix.is_output_on(output_num)
 
     async def async_route_input_to_output(self, input_num: int, output_num: int) -> None:
-        """Route input to output."""
+        """Route input to output.
+
+        Powers the output on first, so routing to an output the user switched
+        off also switches it back on. Its power state is updated to match.
+        """
         placeholders = {"input": str(input_num), "output": str(output_num)}
         async with self._async_action("route_failed", **placeholders):
-            # Ensure the output is powered on before routing
-            await self.matrix.output_on(output_num)
+            # A reply confirms the output is on; querying it would delay the route.
+            if await self.matrix.output_on(output_num):
+                self.output_power_status[output_num] = True
             reply = await self.matrix.route_input_to_output(input_num, output_num)
             _LOGGER.debug("Routed input %s to output %s: %s", input_num, output_num, reply)
             self._require_reply(reply)

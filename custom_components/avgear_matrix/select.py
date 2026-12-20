@@ -66,4 +66,6 @@ class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Change the input for this output."""
         await self.coordinator.async_route_input_to_output(int(option), self.output_num)
-        self.async_write_ha_state()
+        # Update every entity, not just this one: routing also powers the
+        # output on, which its switch shows.
+        self.coordinator.async_update_listeners()

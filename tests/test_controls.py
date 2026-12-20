@@ -49,6 +49,25 @@ async def test_select_routes_input(hass: HomeAssistant, fake_matrix: FakeMatrix)
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_select_powers_output_on(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """Routing to an output that is off switches it on, and its switch shows it at once."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    switch = entity_state(hass, entry, "output_2_power")
+    await _call(hass, "switch", "turn_off", switch.entity_id)
+    assert entity_state(hass, entry, "output_2_power").state == "off"
+
+    # Within the refresh cooldown, so only the action itself can update the switch.
+    select = entity_state(hass, entry, "matrix_output_2")
+    await _call(hass, "select", "select_option", select.entity_id, option="3")
+
+    assert fake_matrix.output_power[2]
+    assert entity_state(hass, entry, "output_2_power").state == "on"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("key", "off_command", "on_command"),
     [
