@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a Home Assistant custom integration (HACS-compatible) for controlling AVGear HDMI Matrix switches. It communicates with the device via the [`hdmimatrix`](https://github.com/marklynch/hdmimatrix) Python library over TCP (default port 4001).
+This is a Home Assistant custom integration for controlling AVGear HDMI Matrix switches. Users install it through the Home Assistant Marketplace (2026.11 and later, formerly HACS), or through HACS on older versions. It communicates with the device via the [`hdmimatrix`](https://github.com/marklynch/hdmimatrix) Python library over TCP (default port 4001).
 
 The integration uses `local_polling` (30-second interval). It is developed against the `TMX44PRO AVK` (4 inputs × 4 outputs). There is no list of supported models: any device that answers the name query is accepted, and the number of selects and output switches comes from the inputs the device reports (`STA_IN`). The library only routes to outputs 1–4, though, so larger models need library changes.
 
@@ -33,7 +33,7 @@ Key data flow:
 - bumps `version` in `manifest.json` (x.y.z, higher than the latest release)
 - moves the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD` heading, and leaves an empty `[Unreleased]` section with the usual subheadings
 
-Merging it starts the release: `.github/workflows/release.yml` runs the tests and validation, waits for approval on the `release` environment (the run's "Review deployments" button), then creates the `vx.y.z` tag and the GitHub release (which is what HACS offers), with that changelog section as the notes. A tag created this way doesn't start other workflows, so anything that must happen on release belongs in `release.yml`.
+Merging it starts the release: `.github/workflows/release.yml` runs the tests and validation, waits for approval on the `release` environment (the run's "Review deployments" button), then creates the `vx.y.z` tag and the GitHub release (which is what the Marketplace and HACS offer), with that changelog section as the notes. A tag created this way doesn't start other workflows, so anything that must happen on release belongs in `release.yml`.
 
 `.github/scripts/release_check.py` runs on every pull request and push to `main`. It checks that the `hdmimatrix` pin is the same in `manifest.json`, `requirements_test.txt` and the install command below, and, when the version has no tag yet, that it is higher than the latest release and has a non-empty changelog section. `tests/test_release_check.py` covers it.
 
