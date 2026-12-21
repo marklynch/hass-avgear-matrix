@@ -41,6 +41,16 @@ def normalize_host(host: str) -> str:
         return host.lower()
 
 
+def configuration_url(host: str) -> str:
+    """Return the URL of the matrix's web page, bracketing an IPv6 address."""
+    try:
+        if ipaddress.ip_address(host).version == 6:
+            return f"http://[{host}]"
+    except ValueError:
+        pass  # A hostname
+    return f"http://{host}"
+
+
 def _short_device_id(host: str, port: int) -> str:
     """Build a short, stable identifier for a device from its host and port.
 
@@ -53,6 +63,7 @@ def _short_device_id(host: str, port: int) -> str:
 from hdmimatrix import AsyncHDMIMatrix
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import MAX_LENGTH_STATE_STATE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -73,7 +84,7 @@ _LOGGER = logging.getLogger(__name__)
 type AVGearMatrixConfigEntry = ConfigEntry[AVGearMatrixDataUpdateCoordinator]
 
 
-class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
+class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[int, int]]):
     """Class to manage fetching AVGear data."""
 
     def __init__(
@@ -111,7 +122,7 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         self.output_power_status: dict[int, bool] = {}
         self._lock = asyncio.Lock()
 
-    async def _async_update_data(self) -> dict[str, str]:
+    async def _async_update_data(self) -> dict[int, int]:
         """Fetch data from AVGear Matrix."""
         try:
             async with self._lock, self.matrix:
@@ -275,10 +286,12 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
         if input_status:
             self.num_inputs = len(input_status)
             self.num_outputs = len(input_status)
+        # The details become sensor states, which Home Assistant limits to
+        # 255 characters, so a long reply cannot break the sensors.
         self.device_info = {
-            "model": name,
-            "type": device_type or UNKNOWN,
-            "version": version or UNKNOWN,
+            "model": name[:MAX_LENGTH_STATE_STATE],
+            "type": (device_type or UNKNOWN)[:MAX_LENGTH_STATE_STATE],
+            "version": (version or UNKNOWN)[:MAX_LENGTH_STATE_STATE],
         }
         _LOGGER.debug(
             "Device info: %s (%s inputs, %s outputs)",
@@ -336,7 +349,7 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[str, str]]):
             manufacturer=MANUFACTURER,
             name=f"{DEVICE_NAME} {self.short_id}",
             model=info.get("model"),
-            configuration_url=f"http://{self.host}",
+            configuration_url=configuration_url(self.host),
         )
 
     def update_output_state(self, output_num: int, input_num: int) -> None:

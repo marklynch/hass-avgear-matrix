@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed route, power or output change now shows an error in Home Assistant instead of looking successful. This covers both an unreachable matrix and a command it does not answer, and the entity keeps its previous state
 - An output's select shows unknown when the matrix reports no input for it, instead of input 1
 - The setup form refuses a port outside 1–65535
+- The device page link works for a matrix set up by IPv6 address
+- The device in use can no longer be deleted from the device page; a stale device left from before a device ID change still can
+- Device details longer than 255 characters (the most a sensor state can hold) are cut short instead of breaking their sensors
 ### Deprecated
 ### Security
 

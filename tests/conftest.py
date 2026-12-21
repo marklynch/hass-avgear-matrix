@@ -44,6 +44,19 @@ def no_power_on_delay() -> Generator[None]:
         yield
 
 
+@pytest.fixture(autouse=True, scope="session")
+def mock_bluetooth_adapters() -> Generator[None]:
+    """Replace the plugin's Bluetooth fixture with one that does nothing.
+
+    pytest-homeassistant-custom-component runs Home Assistant core's
+    Bluetooth fixture for every test session. It patches functions inside the
+    Bluetooth libraries, so a release that renames one (habluetooth 10 did)
+    makes every test error at setup. This integration does not use
+    Bluetooth, so it needs none of those patches.
+    """
+    yield
+
+
 class FakeMatrix:
     """A TCP server that speaks the matrix's ASCII protocol.
 

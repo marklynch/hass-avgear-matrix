@@ -5,11 +5,14 @@ from __future__ import annotations
 from importlib.metadata import version
 
 import pytest
+from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
 
 from custom_components.avgear_matrix.const import DOMAIN
+from custom_components.avgear_matrix.coordinator import configuration_url
 
 from .conftest import (
     ALL_ENTITIES,
@@ -34,6 +37,18 @@ async def test_sensor_values(hass: HomeAssistant, fake_matrix: FakeMatrix) -> No
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("fake_matrix", [{"name": "N" * 300}], indirect=True)
+async def test_long_device_name_is_truncated(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """A device string longer than a state allows is cut to 255 characters."""
+    entry = await setup_integration(hass, fake_matrix.port)
+
+    assert entity_state(hass, entry, "device_name").state == "N" * 255
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_device_entry(hass: HomeAssistant, fake_matrix: FakeMatrix) -> None:
     """One device is registered, with its identifiers, maker, model and link."""
     entry = await setup_integration(hass, fake_matrix.port)
@@ -47,6 +62,55 @@ async def test_device_entry(hass: HomeAssistant, fake_matrix: FakeMatrix) -> Non
     assert device.model == "TMX44PRO AVK"
     assert device.name == f"AVGear Matrix {coordinator.short_id}"
     assert device.configuration_url == "http://127.0.0.1"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("host", "url"),
+    [
+        ("192.168.1.20", "http://192.168.1.20"),
+        ("fd00::20", "http://[fd00::20]"),
+        ("matrix.local", "http://matrix.local"),
+    ],
+)
+def test_configuration_url(host: str, url: str) -> None:
+    """The device page link puts an IPv6 address in brackets."""
+    assert configuration_url(host) == url
+
+
+async def _remove_device(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, device_id: str, entry_id: str
+) -> bool:
+    """Ask to remove a device from the entry, as the UI does; return whether it went."""
+    assert await async_setup_component(hass, "config", {})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "config/device_registry/remove_config_entry",
+            "config_entry_id": entry_id,
+            "device_id": device_id,
+        }
+    )
+    return (await client.receive_json())["success"]
+
+
+async def test_active_device_cannot_be_removed(
+    hass: HomeAssistant, hass_ws_client: WebSocketGenerator, fake_matrix: FakeMatrix
+) -> None:
+    """The matrix in use cannot be deleted from the UI, but a stale device can."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    registry = dr.async_get(hass)
+    (active,) = dr.async_entries_for_config_entry(registry, entry.entry_id)
+    stale = registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "avgear_matrix_OLD00000")}
+    )
+
+    assert not await _remove_device(hass, hass_ws_client, active.id, entry.entry_id)
+    assert registry.async_get(active.id) is not None
+
+    assert await _remove_device(hass, hass_ws_client, stale.id, entry.entry_id)
+    assert registry.async_get(stale.id) is None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
 
