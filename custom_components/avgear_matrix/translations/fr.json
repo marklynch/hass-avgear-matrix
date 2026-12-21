@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_configured": "Cet appareil est déjà configuré"
+            "already_configured": "Cet appareil est déjà configuré",
+            "reconfigure_successful": "Les paramètres de connexion ont été mis à jour"
         },
         "error": {
             "cannot_connect": "Échec de la connexion",
@@ -18,6 +19,17 @@
                     "port": "Le port TCP de votre appareil matrice AVGear (par défaut 4001)."
                 },
                 "description": "Configurez les détails de connexion de votre matrice AVGear."
+            },
+            "reconfigure": {
+                "data": {
+                    "host": "Hôte",
+                    "port": "Port"
+                },
+                "data_description": {
+                    "host": "Le nom d'hôte ou l'adresse IP de votre appareil matrice AVGear.",
+                    "port": "Le port TCP de votre appareil matrice AVGear (par défaut 4001)."
+                },
+                "description": "Modifiez les paramètres de connexion de votre appareil AVGear Matrix. Il est allumé pour vérifier qu'il répond."
             }
         }
     },
@@ -80,6 +92,9 @@
         },
         "route_failed": {
             "message": "Impossible d'acheminer l'entrée {input} vers la sortie {output} : {error}"
+        },
+        "update_failed": {
+            "message": "Impossible de joindre la matrice : {error}"
         }
     }
 }

@@ -98,6 +98,8 @@ async def test_unreachable_matrix_retries_setup(
     entry = await _setup(hass, 1)  # nothing listens on port 1
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+    # The reason shown on the entry is translated.
+    assert entry.error_reason_translation_key == "update_failed"
 
 
 async def _turn_on(hass: HomeAssistant, entry: MockConfigEntry) -> None:

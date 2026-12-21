@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import ipaddress
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -51,6 +51,16 @@ def configuration_url(host: str) -> str:
     return f"http://{host}"
 
 
+def device_short_id(data: Mapping[str, Any]) -> str:
+    """Return the short device ID of a config entry, from its data.
+
+    A reconfigured entry stores the ID it had before, so a new host or port
+    keeps the device and its entities. Otherwise it comes from the host and
+    port.
+    """
+    return data.get(CONF_SHORT_ID) or _short_device_id(data[CONF_HOST], data[CONF_PORT])
+
+
 def _short_device_id(host: str, port: int) -> str:
     """Build a short, stable identifier for a device from its host and port.
 
@@ -63,13 +73,14 @@ def _short_device_id(host: str, port: int) -> str:
 from hdmimatrix import AsyncHDMIMatrix
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import MAX_LENGTH_STATE_STATE
+from homeassistant.const import CONF_HOST, CONF_PORT, MAX_LENGTH_STATE_STATE
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    CONF_SHORT_ID,
     DEVICE_NAME,
     DOMAIN,
     MANUFACTURER,
@@ -93,7 +104,6 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[int, int]]):
         entry: AVGearMatrixConfigEntry,
         matrix: AsyncHDMIMatrix,
         host: str,
-        port: int,
     ) -> None:
         """Initialize global AVGear data updater."""
         self.matrix = matrix
@@ -106,9 +116,8 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[int, int]]):
             update_interval=SCAN_INTERVAL,
         )
 
-        # Create a unique device identifier
         self.host = host
-        self.short_id = _short_device_id(host, port)
+        self.short_id = device_short_id(entry.data)
         self.device_id = f"avgear_matrix_{self.short_id}"
         # Static device details (name, type, firmware). Loaded on the first
         # poll that finds the matrix powered on, since it does not answer
@@ -149,8 +158,12 @@ class AVGearMatrixDataUpdateCoordinator(DataUpdateCoordinator[dict[int, int]]):
         except (OSError, RuntimeError) as error:
             # hdmimatrix raises RuntimeError when it cannot connect or the
             # connection drops mid-request; OSError covers socket-level failures.
+            # At setup, Home Assistant turns this into ConfigEntryNotReady with
+            # the same message.
             raise UpdateFailed(
-                f"Error communicating with AVGear Matrix: {error}"
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(error)},
             ) from error
 
     @asynccontextmanager

@@ -5,10 +5,16 @@ from __future__ import annotations
 from importlib.metadata import version
 
 import pytest
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+from pytest_homeassistant_custom_component.components.diagnostics import (
+    get_diagnostics_for_config_entry,
+)
+from pytest_homeassistant_custom_component.typing import (
+    ClientSessionGenerator,
+    WebSocketGenerator,
+)
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 
 from custom_components.avgear_matrix.const import DOMAIN
@@ -175,3 +181,42 @@ async def test_port_count_from_device(hass: HomeAssistant, fake_matrix: FakeMatr
     assert select.state == "8"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.default_enabled_entities
+async def test_rarely_needed_sensors_disabled_by_default(
+    hass: HomeAssistant, fake_matrix: FakeMatrix
+) -> None:
+    """The port counts and library version are created disabled."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    prefix = f"{entry.runtime_data.device_id}_"
+
+    disabled = sorted(
+        e.unique_id.removeprefix(prefix)
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    )
+
+    assert disabled == ["lib_version", "num_inputs", "num_outputs"]
+
+
+async def test_diagnostics(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, fake_matrix: FakeMatrix
+) -> None:
+    """Diagnostics give the device state, without the matrix's address."""
+    entry = await setup_integration(hass, fake_matrix.port)
+    assert await async_setup_component(hass, "diagnostics", {})
+    # Fail one poll, so the last error is included.
+    await fake_matrix.stop()
+    await entry.runtime_data.async_refresh()
+
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    assert diagnostics["entry_data"] == {"host": "**REDACTED**", "port": fake_matrix.port}
+    assert diagnostics["device_id"] == entry.runtime_data.device_id
+    assert diagnostics["device_info"]["model"]
+    assert diagnostics["is_powered_on"] is True
+    assert diagnostics["routing"] == {"1": 1, "2": 2, "3": 3, "4": 4}
+    assert diagnostics["last_update_success"] is False
+    assert diagnostics["last_exception"]
+    assert "127.0.0.1" not in str(diagnostics)

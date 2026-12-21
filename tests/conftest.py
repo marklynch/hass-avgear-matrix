@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Generator
 import pathlib
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -40,6 +40,24 @@ def no_power_on_delay() -> Generator[None]:
     with (
         patch("custom_components.avgear_matrix.coordinator.POWER_ON_DELAY", 0),
         patch("custom_components.avgear_matrix.config_flow.POWER_ON_DELAY", 0),
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def enable_all_entities(request: pytest.FixtureRequest) -> Generator[None]:
+    """Create every entity enabled, including those disabled by default.
+
+    Most tests read every entity's state. Mark a test with
+    ``@pytest.mark.default_enabled_entities`` to keep the defaults.
+    """
+    if request.node.get_closest_marker("default_enabled_entities") is not None:
+        yield
+        return
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
     ):
         yield
 

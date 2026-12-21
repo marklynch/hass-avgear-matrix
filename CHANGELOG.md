@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Reconfigure: change a matrix's host or port from its entry under **Settings** > **Devices & services**, for example after it gets a new address. The device and its entities stay the same
+- Diagnostics, downloadable from the device page, with the matrix's state and last error. The matrix's address is left out
+- README sections on use cases, supported devices and functions, data updates, examples, known limitations, troubleshooting and removing the integration, and on what setup asks for
 ### Changed
+- The Inputs, Outputs and Library Version sensors are disabled by default when the integration is set up. Existing ones stay enabled
+- Setup and polling errors are translated, including the reason shown on an entry whose setup is retried
+- The switches have the `switch` device class
+- Every entity now derives from one base entity in `entity.py`, and each platform sets `PARALLEL_UPDATES`
+- `quality_scale.yaml`: every rule is now `done` or `exempt` (discovery and repair issues), except `strict-typing`
 ### Removed
 ### Fixed
 ### Deprecated

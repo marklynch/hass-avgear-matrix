@@ -34,7 +34,7 @@ async def async_setup_entry(
     # Home Assistant start and integration reload, and powering it on would
     # undo a user's choice to switch it off. If it is off, its controls show
     # as unavailable, and the device details are loaded once it is switched on.
-    coordinator = AVGearMatrixDataUpdateCoordinator(hass, entry, matrix, host, port)
+    coordinator = AVGearMatrixDataUpdateCoordinator(hass, entry, matrix, host)
     coordinator.lib_version = await hass.async_add_executor_job(
         pkg_version, "hdmimatrix"
     )
