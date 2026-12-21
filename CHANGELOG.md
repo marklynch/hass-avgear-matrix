@@ -8,21 +8,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 ### Changed
+### Removed
+### Fixed
+### Deprecated
+### Security
+
+## [1.3.0] - 2026-12-21
+### Changed
 - Updated `hdmimatrix` to 0.10.0. It changes nothing in Home Assistant: it is now tested on Python 3.14, the version Home Assistant uses, and no longer supports Python 3.10
 - The tests now run against Home Assistant 2026.10 on Python 3.14, instead of Home Assistant 2026.2 on Python 3.13
 - The README's install instructions cover the Home Assistant Marketplace, which replaces HACS from Home Assistant 2026.11, and keep HACS for older versions. The minimum Home Assistant version now matches `hacs.json` (2025.8.0)
 - `quality_scale.yaml` brought up to date: rules the integration meets are `done`, rules that don't apply are `exempt` with the reason
-### Removed
+- The tests no longer depend on Home Assistant's Bluetooth libraries. A test fixture patched one of their functions, so a Bluetooth release that renamed it (`habluetooth` 10) broke every test
 ### Fixed
-- Choosing an input for an output that was switched off turns the output on, and its switch now shows that straight away instead of after the next poll
 - A failed route, power or output change now shows an error in Home Assistant instead of looking successful. This covers both an unreachable matrix and a command it does not answer, and the entity keeps its previous state
+- Choosing an input for an output that was switched off turns the output on, and its switch now shows that straight away instead of after the next poll
 - An output's select shows unknown when the matrix reports no input for it, instead of input 1
 - The setup form refuses a port outside 1–65535
 - The device page link works for a matrix set up by IPv6 address
 - The device in use can no longer be deleted from the device page; a stale device left from before a device ID change still can
 - Device details longer than 255 characters (the most a sensor state can hold) are cut short instead of breaking their sensors
-### Deprecated
-### Security
 
 ## [1.2.0] - 2026-12-19
 ### Added
