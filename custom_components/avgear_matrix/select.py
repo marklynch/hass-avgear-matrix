@@ -1,21 +1,27 @@
 """Select platform for AVGear Matrix."""
 
-from homeassistant.components.select import SelectEntity, SelectEntityDescription
-from homeassistant.config_entries import ConfigEntry
+from __future__ import annotations
 
+from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .coordinator import AVGearMatrixConfigEntry, AVGearMatrixDataUpdateCoordinator
+from .entity import AVGearMatrixControlEntity
+
+# Actions wait for the coordinator's lock, which already sends one command
+# to the matrix at a time.
+PARALLEL_UPDATES = 0
 
 SELECT_DESCRIPTION = SelectEntityDescription(
     key="matrix_output",
+    translation_key="matrix_output",
 )
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
+    config_entry: AVGearMatrixConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the AVGear Select platform."""
@@ -32,30 +38,20 @@ async def async_setup_entry(
     coordinator.async_when_device_info_loaded(_add_entities)
 
 
-class AvgearMatrixSelect(CoordinatorEntity, SelectEntity):
+class AvgearMatrixSelect(AVGearMatrixControlEntity, SelectEntity):
     """Select entity for matrix output."""
 
     def __init__(
-        self, coordinator, description: SelectEntityDescription, output_num
+        self,
+        coordinator: AVGearMatrixDataUpdateCoordinator,
+        description: SelectEntityDescription,
+        output_num: int,
     ) -> None:
-        """Set up the AVGear Select platform."""
-        super().__init__(coordinator)
-        self.entity_description = description
-
+        """Initialize the select."""
+        super().__init__(coordinator, description, f"{description.key}_{output_num}")
         self.output_num = output_num
-        self._attr_unique_id = f"{coordinator.device_id}_{description.key}_{output_num}"
-        self._attr_has_entity_name = True
-        self._attr_translation_key = "matrix_output"
         self._attr_translation_placeholders = {"number": str(output_num)}
-
         self._attr_options = [str(i) for i in range(1, coordinator.num_inputs + 1)]
-
-        self._attr_device_info = coordinator.ha_device_info
-
-    @property
-    def available(self) -> bool:
-        """Return true if the last poll succeeded and the matrix is on."""
-        return super().available and bool(self.coordinator.is_powered_on)
 
     @property
     def current_option(self) -> str | None:

@@ -15,8 +15,8 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 
-from .const import DEFAULT_PORT, DOMAIN, POWER_ON_DELAY
-from .coordinator import normalize_host
+from .const import CONF_SHORT_ID, DEFAULT_PORT, DOMAIN, POWER_ON_DELAY
+from .coordinator import device_short_id, normalize_host
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,20 +46,15 @@ async def _validate_connection(host: str, port: int) -> bool:
         return bool(name)
 
 
+def _title(host: str, port: int) -> str:
+    """Return the default title of an entry."""
+    return f"AVGear Matrix ({host}:{port})"
+
+
 class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a AVGear Matrix config flow."""
 
     VERSION = 1
-
-    @callback
-    def _async_get_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
-        return self.async_create_entry(
-            title=f"AVGear Matrix ({data[CONF_HOST]}:{data[CONF_PORT]})",
-            data={
-                CONF_HOST: data[CONF_HOST],
-                CONF_PORT: data[CONF_PORT],
-            },
-        )
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -68,41 +63,92 @@ class AVGearMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(step_id="user", data_schema=DATA_SCHEMA)
 
-        errors = {}
-
         # A host with surrounding whitespace never connects, so strip it
         # rather than reject a stray space pasted in with the address.
         host = user_input[CONF_HOST].strip()
         port = user_input[CONF_PORT]
-        user_input = {**user_input, CONF_HOST: host}
 
         # Normalise the host the way the device ID does, so one device cannot
         # be added twice under two spellings (e.g. Matrix.local and
         # matrix.local), which would give both entries the same entity IDs.
-        # Existing entries are compared the same way, since entries made
-        # before this change have the host as typed in their unique ID.
         await self.async_set_unique_id(f"{normalize_host(host)}:{port}")
         self._abort_if_unique_id_configured()
-        for entry in self._async_current_entries(include_ignore=False):
-            if (
-                normalize_host(entry.data[CONF_HOST]) == normalize_host(host)
-                and entry.data[CONF_PORT] == port
-            ):
-                return self.async_abort(reason="already_configured")
+        if self._is_configured(host, port):
+            return self.async_abort(reason="already_configured")
 
-        try:
-            result = await _validate_connection(host, port)
-            if not result:
-                errors["base"] = "unsupported_model"
-        except (OSError, RuntimeError) as err:
-            # hdmimatrix raises RuntimeError when it cannot connect or the
-            # connection drops mid-request; OSError covers socket-level failures.
-            _LOGGER.debug("Cannot connect to %s:%s: %s", host, port, err)
-            errors["base"] = "cannot_connect"
-
-        if errors:
+        if errors := await self._async_check_device(host, port):
             return self.async_show_form(
                 step_id="user", data_schema=DATA_SCHEMA, errors=errors
             )
 
-        return self._async_get_entry(user_input)
+        return self.async_create_entry(
+            title=_title(host, port), data={CONF_HOST: host, CONF_PORT: port}
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the host or port of a matrix, e.g. after its address changes.
+
+        The entry keeps its device ID, so the device and its entities stay
+        the same.
+        """
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            port = user_input[CONF_PORT]
+            if self._is_configured(host, port, ignore_entry_id=entry.entry_id):
+                return self.async_abort(reason="already_configured")
+            errors = await self._async_check_device(host, port)
+            if not errors:
+                # Keep a title the user chose; update the one made at setup.
+                old_title = _title(entry.data[CONF_HOST], entry.data[CONF_PORT])
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=f"{normalize_host(host)}:{port}",
+                    title=_title(host, port) if entry.title == old_title else entry.title,
+                    data_updates={
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                        CONF_SHORT_ID: device_short_id(entry.data),
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                DATA_SCHEMA, user_input or entry.data
+            ),
+            errors=errors,
+        )
+
+    @callback
+    def _is_configured(
+        self, host: str, port: int, ignore_entry_id: str | None = None
+    ) -> bool:
+        """Return true if another entry is for this host and port.
+
+        Hosts are compared normalised, since entries made before hosts were
+        normalised have the host as typed in their unique ID.
+        """
+        return any(
+            normalize_host(entry.data[CONF_HOST]) == normalize_host(host)
+            and entry.data[CONF_PORT] == port
+            for entry in self._async_current_entries(include_ignore=False)
+            if entry.entry_id != ignore_entry_id
+        )
+
+    @staticmethod
+    async def _async_check_device(host: str, port: int) -> dict[str, str]:
+        """Check that a supported matrix answers, returning any form errors."""
+        try:
+            if not await _validate_connection(host, port):
+                return {"base": "unsupported_model"}
+        except (OSError, RuntimeError) as err:
+            # hdmimatrix raises RuntimeError when it cannot connect or the
+            # connection drops mid-request; OSError covers socket-level failures.
+            _LOGGER.debug("Cannot connect to %s:%s: %s", host, port, err)
+            return {"base": "cannot_connect"}
+        return {}

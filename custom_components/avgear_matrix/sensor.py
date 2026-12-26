@@ -1,53 +1,87 @@
 """Sensor platform for AVGear Matrix."""
 
-import logging
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from homeassistant.components.sensor import SensorEntity, SensorEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-_LOGGER = logging.getLogger(__name__)
+from .coordinator import AVGearMatrixConfigEntry, AVGearMatrixDataUpdateCoordinator
+from .entity import AVGearMatrixEntity
+
+# The sensors only read the coordinator's data.
+PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True, kw_only=True)
+class AVGearMatrixSensorEntityDescription(SensorEntityDescription):
+    """A sensor description with the function that reads its value."""
+
+    value_fn: Callable[[AVGearMatrixDataUpdateCoordinator], str | int | None]
+    # Device details are None until loaded: the matrix has been off since
+    # startup. The library version is known from the start.
+    needs_device_info: bool = True
+
+
+def _detail(key: str) -> Callable[[AVGearMatrixDataUpdateCoordinator], str | None]:
+    """Return a function that reads one of the device details."""
+    return lambda coordinator: (coordinator.device_info or {}).get(key)
+
 
 SENSOR_DESCRIPTIONS = [
-    SensorEntityDescription(
+    AVGearMatrixSensorEntityDescription(
         key="device_name",
         translation_key="device_name",
         entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_detail("model"),
     ),
-    SensorEntityDescription(
+    AVGearMatrixSensorEntityDescription(
         key="device_type",
         translation_key="device_type",
         entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_detail("type"),
     ),
-    SensorEntityDescription(
+    # The port counts match the number of output selects and switches, so
+    # they are rarely needed.
+    AVGearMatrixSensorEntityDescription(
         key="num_inputs",
         translation_key="num_inputs",
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda coordinator: coordinator.num_inputs,
     ),
-    SensorEntityDescription(
+    AVGearMatrixSensorEntityDescription(
         key="num_outputs",
         translation_key="num_outputs",
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda coordinator: coordinator.num_outputs,
     ),
-    SensorEntityDescription(
+    AVGearMatrixSensorEntityDescription(
         key="firmware_version",
         translation_key="firmware_version",
         entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_detail("version"),
     ),
-    SensorEntityDescription(
+    # Only useful when reporting a problem.
+    AVGearMatrixSensorEntityDescription(
         key="lib_version",
         translation_key="lib_version",
         entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda coordinator: coordinator.lib_version,
+        needs_device_info=False,
     ),
 ]
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    config_entry: ConfigEntry,
+    config_entry: AVGearMatrixConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the AVGear Sensor platform."""
@@ -58,35 +92,25 @@ async def async_setup_entry(
     )
 
 
-class AvgearMatrixSensor(CoordinatorEntity, SensorEntity):
+class AvgearMatrixSensor(AVGearMatrixEntity, SensorEntity):
     """Sensor entity for AVGear Matrix device information."""
 
-    def __init__(self, coordinator, description: SensorEntityDescription) -> None:
+    entity_description: AVGearMatrixSensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: AVGearMatrixDataUpdateCoordinator,
+        description: AVGearMatrixSensorEntityDescription,
+    ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator)
-        self.entity_description = description
-        self._attr_has_entity_name = True
-        self._attr_unique_id = f"{coordinator.device_id}_{description.key}"
-        self._attr_translation_key = description.key
-        self._attr_device_info = coordinator.ha_device_info
+        super().__init__(coordinator, description, description.key)
 
     @property
-    def native_value(self):
+    def native_value(self) -> str | int | None:
         """Return the sensor value."""
-        if self.entity_description.key == "lib_version":
-            return self.coordinator.lib_version
-        info = self.coordinator.device_info
-        if info is None:
-            # Not loaded yet: the matrix has been off since startup.
+        if (
+            self.entity_description.needs_device_info
+            and self.coordinator.device_info is None
+        ):
             return None
-        if self.entity_description.key == "device_name":
-            return info.get("model")
-        if self.entity_description.key == "device_type":
-            return info.get("type")
-        if self.entity_description.key == "num_inputs":
-            return self.coordinator.num_inputs
-        if self.entity_description.key == "num_outputs":
-            return self.coordinator.num_outputs
-        if self.entity_description.key == "firmware_version":
-            return info.get("version")
-        return None
+        return self.entity_description.value_fn(self.coordinator)

@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_configured": "Este dispositivo ya está configurado"
+            "already_configured": "Este dispositivo ya está configurado",
+            "reconfigure_successful": "Los datos de conexión se han actualizado"
         },
         "error": {
             "cannot_connect": "Error al conectar",
@@ -18,6 +19,17 @@
                     "port": "El puerto TCP de su dispositivo matriz AVGear (por defecto 4001)."
                 },
                 "description": "Configure los detalles de conexión de su matriz AVGear."
+            },
+            "reconfigure": {
+                "data": {
+                    "host": "Host",
+                    "port": "Puerto"
+                },
+                "data_description": {
+                    "host": "El nombre de host o dirección IP de su dispositivo matriz AVGear.",
+                    "port": "El puerto TCP de su dispositivo matriz AVGear (por defecto 4001)."
+                },
+                "description": "Cambie los datos de conexión de su dispositivo AVGear Matrix. Se enciende para comprobar que responde."
             }
         }
     },
@@ -80,6 +92,9 @@
         },
         "route_failed": {
             "message": "No se pudo enrutar la entrada {input} a la salida {output}: {error}"
+        },
+        "update_failed": {
+            "message": "No se pudo contactar con la matriz: {error}"
         }
     }
 }
